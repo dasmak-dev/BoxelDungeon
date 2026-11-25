@@ -103,63 +103,76 @@
   const SKINS = [
     { id: 'default', name: 'Original', desc: 'Disponible desde el principio' },
     { id: 'oxido', name: 'Óxido', cond: { stat: 'kills', n: 25 },
-      pal: { main: [0.48, 0.26, 0.14], dark: [0.28, 0.14, 0.08], grip: [0.3, 0.2, 0.12], steel: [0.6, 0.38, 0.2], accent: [0.8, 0.45, 0.15], blade: [0.6, 0.36, 0.2] } },
+      pal: { pat: 'oxido', main: [0.48, 0.26, 0.14], dark: [0.28, 0.14, 0.08], grip: [0.3, 0.2, 0.12], steel: [0.6, 0.38, 0.2], accent: [0.8, 0.45, 0.15], blade: [0.6, 0.36, 0.2] } },
     { id: 'zombi', name: 'Podrido', cond: { stat: 'elites', n: 5 },
-      pal: { main: [0.42, 0.56, 0.32], dark: [0.25, 0.32, 0.18], grip: [0.45, 0.08, 0.08], steel: [0.6, 0.7, 0.5], accent: [0.9, 0.85, 0.3, 0.6], blade: [0.55, 0.65, 0.45] } },
+      pal: { pat: 'podrido', main: [0.42, 0.56, 0.32], dark: [0.25, 0.32, 0.18], grip: [0.45, 0.08, 0.08], steel: [0.6, 0.7, 0.5], accent: [0.9, 0.85, 0.3, 0.6], blade: [0.55, 0.65, 0.45] } },
     { id: 'hueso', name: 'Hueso', cond: { stat: 'bosses', n: 1 },
-      pal: { main: [0.86, 0.8, 0.68], dark: [0.55, 0.5, 0.42], grip: [0.42, 0.1, 0.1], steel: [0.96, 0.93, 0.85], accent: [0.6, 0.08, 0.08], blade: [0.95, 0.92, 0.84] } },
-    { id: 'sangre', name: 'Sangre', cond: { stat: 'heads', n: 40 },
-      pal: { main: [0.5, 0.05, 0.06], dark: [0.25, 0.02, 0.03], grip: [0.08, 0.06, 0.06], steel: [0.85, 0.12, 0.12], accent: [1, 0.15, 0.1, 0.8], blade: [0.8, 0.1, 0.1] } },
+      pal: { pat: 'hueso', main: [0.86, 0.8, 0.68], dark: [0.55, 0.5, 0.42], grip: [0.42, 0.1, 0.1], steel: [0.96, 0.93, 0.85], accent: [0.6, 0.08, 0.08], blade: [0.95, 0.92, 0.84] } },
     { id: 'oro', name: 'Oro', cond: { stat: 'invested', n: 500 }, needsAll: true,   // (0.63.4) 500 en la hucha, y antes sus otros camuflajes
-      pal: { main: [0.95, 0.74, 0.2], dark: [0.62, 0.43, 0.1], grip: [0.18, 0.12, 0.08], steel: [1, 0.9, 0.5], accent: [1, 0.95, 0.6, 0.6], blade: [1, 0.85, 0.35] } },
+      pal: { pat: 'oro', main: [0.95, 0.74, 0.2], dark: [0.62, 0.43, 0.1], grip: [0.18, 0.12, 0.08], steel: [1, 0.9, 0.5], accent: [1, 0.95, 0.6, 0.2], blade: [1, 0.85, 0.35] } },
     { id: 'neon', name: 'Neón tóxico', cond: { stat: 'kills', n: 250 },
-      pal: { main: [0.09, 0.09, 0.11], dark: [0.04, 0.04, 0.05], grip: [0.12, 0.12, 0.14], steel: [0.3, 1, 0.3, 0.7], accent: [0.3, 1, 0.25, 1], blade: [0.35, 1, 0.35, 0.8] } },
+      pal: { pat: 'neon', main: [0.09, 0.09, 0.11], dark: [0.04, 0.04, 0.05], grip: [0.12, 0.12, 0.14], steel: [0.3, 1, 0.3, 0.7], accent: [0.3, 1, 0.25, 1], blade: [0.35, 1, 0.35, 0.8] } },
     { id: 'carbono', name: 'Carbono', cond: { stat: 'bosses', n: 3 },
-      pal: { main: [0.1, 0.1, 0.11], dark: [0.05, 0.05, 0.06], grip: [0.15, 0.15, 0.17], steel: [0.4, 0.42, 0.46], accent: [0.2, 0.6, 1, 0.9], blade: [0.25, 0.25, 0.28], checker: true } },
-    { id: 'cristal', name: 'Cristal', cond: { stat: 'floor', n: 20 },
-      pal: { main: [0.45, 0.82, 1, 0.35], dark: [0.2, 0.45, 0.75, 0.2], grip: [0.15, 0.25, 0.4], steel: [0.8, 0.95, 1, 0.5], accent: [1, 1, 1, 1], blade: [0.6, 0.9, 1, 0.5] } },
+      pal: { main: [0.1, 0.1, 0.11], dark: [0.05, 0.05, 0.06], grip: [0.15, 0.15, 0.17], steel: [0.4, 0.42, 0.46], accent: [0.2, 0.6, 1, 0.9], blade: [0.25, 0.25, 0.28], pat: 'carbono' } },
+    { id: 'cristal', name: 'Tigre azul', cond: { stat: 'floor', n: 20 },   // (0.64.3) antes Cristal / Día de Muertos / Agua: mismo id para no perder el progreso
+      pal: { pat: 'tigreAzul', main: [0.3, 0.6, 0.95], dark: [0.04, 0.06, 0.14], grip: [0.06, 0.08, 0.14], steel: [0.3, 0.32, 0.36], accent: [0.6, 0.85, 1], blade: [0.3, 0.6, 0.95] } },
     // (0.63.4) Diamante: para todas las armas a la vez, cuando todas tienen la de Oro
     { id: 'diamante', name: 'Diamante', meta: true, get cond() { return { stat: 'allGold', n: VX.Profile ? VX.Profile.WEAPON_IDS().length : 16 }; },
-      pal: { main: [0.72, 0.93, 1, 0.45], dark: [0.38, 0.68, 0.92, 0.3], grip: [0.16, 0.22, 0.32], steel: [0.95, 1, 1, 0.75], accent: [1, 1, 1, 1], blade: [0.85, 0.98, 1, 0.65] } },
-    { id: 'leyenda', name: 'Leyenda', ultimate: true, cond: { stat: 'allSkins', n: 8 } },
+      // (0.63.6) al estilo del diamante de Black Ops 2: facetas talladas de colores fríos e irisados
+      // (plata, celeste, lavanda, rosa, aguamarina) sin brillo propio, y sólo algún destello suelto
+      pal: { main: [0.8, 0.86, 0.93], dark: [0.6, 0.68, 0.8], grip: [0.32, 0.36, 0.46], steel: [0.82, 0.86, 0.9], accent: [0.75, 0.9, 1, 0.25], blade: [0.86, 0.92, 0.98], pat: 'diamante' } },
+    { id: 'leyenda', name: 'Leyenda', ultimate: true, cond: { stat: 'allSkins', n: 7 } },   // (0.64.3) Víbora (antes Sangre) quitada: se parecía a Podrido
   ];
 
   // Skins especiales (0.51): cada arma tiene la suya, con una misión propia de su estilo
   const SPECIAL = {
-    pistol: [{ id: 'duelista', name: 'Duelista', special: true, cond: { stat: 'long', n: 40 },
-      pal: { main: [0.9, 0.86, 0.76], dark: [0.32, 0.2, 0.12], grip: [0.42, 0.24, 0.12], steel: [0.98, 0.94, 0.8], accent: [1, 0.8, 0.3, 0.7], blade: [0.95, 0.9, 0.78] } }],
-    smg: [{ id: 'acrobata', name: 'Acróbata', special: true, cond: { stat: 'air', n: 40 },
-      pal: { main: [0.85, 0.15, 0.6], dark: [0.35, 0.05, 0.3], grip: [0.1, 0.1, 0.14], steel: [0.2, 0.9, 1, 0.6], accent: [0.2, 1, 1, 1], blade: [0.9, 0.3, 0.7] } }],
-    shotgun: [{ id: 'quemarropa', name: 'Quemarropa', special: true, cond: { stat: 'close', n: 80 },
-      pal: { main: [0.12, 0.1, 0.1], dark: [0.06, 0.05, 0.05], grip: [0.3, 0.12, 0.06], steel: [1, 0.35, 0.08, 0.8], accent: [1, 0.55, 0.1, 1], blade: [0.9, 0.3, 0.08] } }],
-    rifle: [{ id: 'francotirador', name: 'Francotirador', special: true, cond: { stat: 'scoped', n: 60 },
-      pal: { main: [0.3, 0.38, 0.2], dark: [0.18, 0.22, 0.12], grip: [0.38, 0.3, 0.18], steel: [0.25, 0.27, 0.22], accent: [0.6, 0.75, 0.3], blade: [0.35, 0.4, 0.25], checker: true } },
-    { id: 'halcon', name: 'Ojo de halcón', special: true, cond: { stat: 'longHead', n: 25 },
-      pal: { main: [0.95, 0.95, 0.97], dark: [0.55, 0.57, 0.62], grip: [0.2, 0.2, 0.24], steel: [1, 0.82, 0.35, 0.5], accent: [1, 0.85, 0.3, 1], blade: [0.95, 0.95, 1] } }],
-    launcher: [{ id: 'demolicion', name: 'Demolición', special: true, cond: { stat: 'multi', n: 25 },
-      pal: { main: [0.95, 0.75, 0.1], dark: [0.1, 0.1, 0.1], grip: [0.12, 0.12, 0.12], steel: [0.3, 0.3, 0.32], accent: [1, 0.3, 0.1, 0.9], blade: [0.95, 0.75, 0.1], checker: true } }],
-    hammer: [{ id: 'rompehuesos', name: 'Rompehuesos', special: true, cond: { stat: 'limbs', n: 80 },
-      pal: { main: [0.86, 0.82, 0.7], dark: [0.4, 0.08, 0.06], grip: [0.3, 0.06, 0.05], steel: [0.92, 0.88, 0.76], accent: [0.6, 0.05, 0.05, 0.4], blade: [0.86, 0.8, 0.68] } }],
-    crossbow: [{ id: 'cazador', name: 'Cazador', special: true, cond: { stat: 'long', n: 40 },
-      pal: { main: [0.28, 0.18, 0.1], dark: [0.16, 0.1, 0.06], grip: [0.2, 0.3, 0.14], steel: [0.5, 0.55, 0.45], accent: [0.4, 0.85, 0.3, 0.6], blade: [0.6, 0.62, 0.55] } }],
-    dbarrel: [{ id: 'trueno', name: 'Doble trueno', special: true, cond: { stat: 'multi', n: 20 },
-      pal: { main: [0.16, 0.2, 0.32], dark: [0.08, 0.1, 0.18], grip: [0.22, 0.16, 0.12], steel: [0.6, 0.75, 1, 0.5], accent: [0.6, 0.85, 1, 1], blade: [0.5, 0.65, 0.95] } }],
-    lmg: [{ id: 'supresion', name: 'Supresión', special: true, cond: { stat: 'magKills', n: 15 },
-      pal: { main: [0.32, 0.34, 0.2], dark: [0.18, 0.19, 0.12], grip: [0.12, 0.12, 0.1], steel: [0.4, 0.4, 0.38], accent: [1, 0.5, 0.1, 0.8], blade: [0.35, 0.36, 0.22] } }],
-    flamer: [{ id: 'infierno', name: 'Infierno', special: true, cond: { stat: 'burn', n: 100 },
-      pal: { main: [0.08, 0.06, 0.07], dark: [0.04, 0.03, 0.03], grip: [0.15, 0.06, 0.04], steel: [1, 0.4, 0.05, 0.9], accent: [1, 0.7, 0.15, 1], blade: [1, 0.35, 0.05, 0.8] } }],
-    raygun: [{ id: 'desintegrador', name: 'Desintegrador', special: true, cond: { stat: 'multi', n: 30 },
-      pal: { main: [0.82, 0.84, 0.9], dark: [0.4, 0.42, 0.5], grip: [0.18, 0.12, 0.25], steel: [0.75, 0.35, 1, 0.8], accent: [0.85, 0.5, 1, 1], blade: [0.8, 0.82, 0.9] } }],
-    katana: [{ id: 'sakura', name: 'Sakura', special: true, cond: { stat: 'kills', n: 60 },
-      pal: { blade: [0.95, 0.72, 0.8], steel: [1, 0.88, 0.92, 0.4], dark: [0.18, 0.08, 0.12], grip: [0.55, 0.15, 0.3], accent: [1, 0.55, 0.75, 0.8] } },
-      { id: 'oni', name: 'Oni', special: true, cond: { stat: 'heads', n: 40 },
-      pal: { blade: [0.12, 0.1, 0.11], steel: [1, 0.2, 0.1, 0.9], dark: [0.05, 0.03, 0.03], grip: [0.6, 0.06, 0.05], accent: [1, 0.35, 0.1, 1] } }],
-    knife: [{ id: 'sombra', name: 'Sombra', special: true, cond: { stat: 'air', n: 20 },
-      pal: { main: [0.06, 0.06, 0.08], dark: [0.03, 0.03, 0.04], grip: [0.1, 0.08, 0.12], steel: [0.55, 0.2, 0.9, 0.7], accent: [0.7, 0.3, 1, 1], blade: [0.18, 0.15, 0.25] } }],
+    pistol: [{ id: 'duelista', name: 'Billetes', special: true, cond: { stat: 'long', n: 40 },
+      pal: { pat: 'billetes', main: [0.55, 0.68, 0.5], dark: [0.25, 0.36, 0.24], grip: [0.12, 0.16, 0.1], steel: [0.4, 0.42, 0.38], accent: [0.95, 0.8, 0.3], blade: [0.55, 0.68, 0.5] } }],
+    smg: [{ id: 'acrobata', name: 'Fiesta', special: true, cond: { stat: 'air', n: 40 },
+      pal: { pat: 'fiesta', main: [0.95, 0.2, 0.7], dark: [0.1, 0.1, 0.12], grip: [0.08, 0.08, 0.1], steel: [0.2, 0.2, 0.24], accent: [0.2, 1, 1, 0.8], blade: [0.9, 0.3, 0.7] } }],
+    shotgun: [{ id: 'quemarropa', name: 'Cómic', special: true, cond: { stat: 'close', n: 80 },
+      pal: { pat: 'comic', main: [1, 0.84, 0.15], dark: [0.95, 0.2, 0.15], grip: [0.08, 0.08, 0.1], steel: [0.12, 0.12, 0.14], accent: [0.2, 0.68, 0.95], blade: [1, 0.84, 0.15] } }],
+    rifle: [{ id: 'francotirador', name: 'Kryptek', special: true, cond: { stat: 'scoped', n: 60 },
+      pal: { pat: 'kryptek', main: [0.44, 0.42, 0.31], dark: [0.29, 0.32, 0.21], grip: [0.3, 0.28, 0.2], steel: [0.22, 0.23, 0.2], accent: [0.6, 0.56, 0.42], blade: [0.35, 0.4, 0.25] } },
+    { id: 'halcon', name: 'Fantasma', special: true, cond: { stat: 'longHead', n: 25 },
+      pal: { pat: 'fantasma', main: [0.88, 0.88, 0.9], dark: [0.07, 0.07, 0.08], grip: [0.15, 0.15, 0.17], steel: [0.3, 0.31, 0.34], accent: [0.75, 0.78, 0.82], blade: [0.9, 0.9, 0.92] } }],
+    launcher: [{ id: 'demolicion', name: 'Grafiti', special: true, cond: { stat: 'multi', n: 25 },
+      pal: { pat: 'grafiti', main: [0.45, 0.45, 0.47], dark: [1, 0.25, 0.6], grip: [0.12, 0.12, 0.12], steel: [0.3, 0.3, 0.32], accent: [0.3, 0.9, 0.3], blade: [0.45, 0.45, 0.47] } }],
+    hammer: [{ id: 'rompehuesos', name: 'Calaveras', special: true, cond: { stat: 'limbs', n: 80 },
+      pal: { pat: 'calaveras', main: [0.16, 0.09, 0.09], dark: [0.86, 0.81, 0.69], grip: [0.3, 0.06, 0.05], steel: [0.5, 0.48, 0.45], accent: [0.86, 0.81, 0.69], blade: [0.16, 0.09, 0.09] } }],
+    crossbow: [{ id: 'cazador', name: 'Jungla', special: true, cond: { stat: 'long', n: 40 },
+      pal: { pat: 'jungla', main: [0.29, 0.38, 0.17], dark: [0.43, 0.35, 0.2], grip: [0.2, 0.16, 0.1], steel: [0.4, 0.42, 0.38], accent: [0.16, 0.22, 0.1], blade: [0.5, 0.52, 0.46] } }],
+    dbarrel: [{ id: 'trueno', name: 'Cíborg', special: true, cond: { stat: 'multi', n: 20 },
+      pal: { pat: 'cyborg', main: [0.5, 0.52, 0.56], dark: [0.32, 0.34, 0.38], grip: [0.12, 0.12, 0.14], steel: [0.62, 0.63, 0.66], accent: [0.3, 0.75, 1, 0.7], blade: [0.5, 0.52, 0.56] } }],
+    lmg: [{ id: 'supresion', name: 'Tigre rojo', special: true, cond: { stat: 'magKills', n: 15 },
+      pal: { pat: 'tigre', main: [0.88, 0.36, 0.07], dark: [0.06, 0.04, 0.03], grip: [0.1, 0.08, 0.06], steel: [0.3, 0.3, 0.3], accent: [1, 0.55, 0.15], blade: [0.88, 0.36, 0.07] } }],
+    flamer: [{ id: 'infierno', name: 'Dragón', special: true, cond: { stat: 'burn', n: 100 },
+      pal: { pat: 'dragon', main: [0.75, 0.09, 0.05], dark: [0.14, 0.02, 0.02], grip: [0.12, 0.05, 0.04], steel: [0.9, 0.6, 0.15], accent: [1, 0.6, 0.15, 0.8], blade: [1, 0.35, 0.05, 0.6] } }],
+    raygun: [{ id: 'desintegrador', name: 'Elemento 115', special: true, cond: { stat: 'multi', n: 30 },
+      pal: { pat: 'e115', main: [0.14, 0.13, 0.16], dark: [0.4, 1, 0.35], grip: [0.1, 0.1, 0.12], steel: [0.3, 0.32, 0.3], accent: [0.45, 1, 0.4, 0.5], blade: [0.4, 1, 0.35, 0.2] } }],
+    katana: [{ id: 'sakura', name: 'Flor de cerezo', special: true, cond: { stat: 'kills', n: 60 },
+      pal: { pat: 'flor', blade: [0.92, 0.87, 0.86], steel: [1, 0.88, 0.92, 0.2], dark: [0.18, 0.08, 0.12], grip: [0.55, 0.15, 0.3], accent: [1, 0.55, 0.75, 0.5], main: [1, 0.55, 0.72] } },
+      { id: 'oni', name: 'Arte de la guerra', special: true, cond: { stat: 'heads', n: 40 },
+      pal: { pat: 'tinta', blade: [0.88, 0.82, 0.66], steel: [0.2, 0.2, 0.22], dark: [0.06, 0.05, 0.05], grip: [0.6, 0.06, 0.05], accent: [0.75, 0.08, 0.06], main: [0.88, 0.82, 0.66] } }],
+    knife: [{ id: 'sombra', name: 'Más allá', special: true, cond: { stat: 'air', n: 20 },
+      pal: { pat: 'masalla', main: [0.2, 0.1, 0.36], dark: [0.06, 0.04, 0.14], grip: [0.08, 0.06, 0.14], steel: [0.35, 0.75, 1, 0.6], accent: [0.35, 0.75, 1, 0.9], blade: [0.2, 0.1, 0.36] } }],
   };
-  // todas las skins de un arma: las comunes, su especial y, al final, la legendaria
-  function skinsFor(w) { const sp = SPECIAL[w] || []; return SKINS.filter((s) => !s.ultimate).concat(sp, SKINS.filter((s) => s.ultimate)); }
-  const ALL_SKINS = () => SKINS.concat(...Object.values(SPECIAL));
+
+  // (0.64.2) camuflajes de la tienda: se compran con oro a algún vendedor, valen para todas las armas
+  // y no salen en la Armería hasta que los tienes. No cuentan para el Oro ni para la legendaria.
+  const SHOP_SKINS = [
+    { id: 'digital', name: 'Digital', shop: true, price: 160, pal: { pat: 'digital', main: [0.36, 0.39, 0.43], accent: [0.5, 0.53, 0.57], grip: [0.12, 0.13, 0.15], steel: [0.3, 0.31, 0.33] } },
+    { id: 'artico', name: 'Ártico', shop: true, price: 180, pal: { pat: 'artico', main: [0.88, 0.9, 0.93], accent: [0.6, 0.72, 0.85], grip: [0.3, 0.32, 0.36], steel: [0.5, 0.52, 0.55] } },
+    { id: 'desierto', name: 'Coyote', shop: true, price: 160, pal: { pat: 'desierto', main: [0.76, 0.64, 0.45], accent: [0.45, 0.34, 0.22], grip: [0.3, 0.24, 0.16], steel: [0.36, 0.34, 0.3] } },
+    { id: 'bosque', name: 'Bosque', shop: true, price: 160, pal: { pat: 'bosque', main: [0.36, 0.4, 0.22], accent: [0.42, 0.32, 0.2], grip: [0.12, 0.12, 0.09], steel: [0.3, 0.31, 0.28] } },
+    { id: 'glam', name: 'Glam', shop: true, price: 240, pal: { pat: 'glam', main: [0.95, 0.45, 0.7], accent: [1, 0.85, 0.95], grip: [0.3, 0.1, 0.2], steel: [0.75, 0.6, 0.7] } },
+    { id: 'beicon', name: 'Beicon', shop: true, price: 220, pal: { pat: 'beicon', main: [0.85, 0.35, 0.35], accent: [0.95, 0.8, 0.72], grip: [0.35, 0.12, 0.1], steel: [0.5, 0.45, 0.42] } },
+    { id: 'paladin', name: 'Paladín', shop: true, price: 300, pal: { pat: 'paladin', main: [0.9, 0.9, 0.92], accent: [0.9, 0.7, 0.25], grip: [0.2, 0.25, 0.45], steel: [0.85, 0.66, 0.25] } },
+  ];
+  const shopOwned = (id) => !!(VX.Profile && VX.Profile.data && (VX.Profile.data.shopSkins || []).includes(id));
+  // todas las skins de un arma: las comunes, su especial, las de tienda que ya tengas y, al final, la legendaria
+  function skinsFor(w) { const sp = SPECIAL[w] || []; return SKINS.filter((s) => !s.ultimate).concat(sp, SHOP_SKINS.filter((s) => shopOwned(s.id)), SKINS.filter((s) => s.ultimate)); }
+  const ALL_SKINS = () => SKINS.concat(...Object.values(SPECIAL), SHOP_SKINS);
   function findSkin(id) { return ALL_SKINS().find((s) => s.id === id); }
 
   const HAND = { hand: [0.78, 0.6, 0.47], wrist: [0.7, 0.53, 0.42], sleeve: [0.18, 0.2, 0.17] };
@@ -1087,6 +1100,238 @@
   const cache = {};
   const AMMO_PAL = { brass: [0.86, 0.66, 0.26], lead: [0.42, 0.42, 0.46], shell: [0.62, 0.1, 0.07], gren: [0.24, 0.32, 0.18] };
   // Las manos ya no se dibujan (sólo el arma). Con extras = true incluye las piezas de recarga
+  // ---------------- Camuflajes con dibujo (0.64.0) ----------------
+  // Cada skin lleva pal.pat: una función que pinta cada vóxel según su posición (z a lo largo del cañón,
+  // y hacia arriba; x se mezcla un poco con y para que el dibujo siga por las caras de arriba).
+  // Devuelve [r, g, b, brillo]. El brillo propio se reserva a trazos finos (circuitos, grietas, chispas).
+  const PAT_TAGS = { main: 1, dark: 0.78, grip: 0.58, blade: 1 };
+  // armas cuya pieza grande no es «main»: el depósito del lanzallamas, la cabeza del martillo, la hoja de la katana y el cuchillo
+  const PAT_EXTRA = { flamer: { accent: 0.92 }, hammer: { accent: 0.9 }, katana: { steel: 1 }, knife: { steel: 1 } };
+  const PH = (a, b, c) => M.hash3(a, b, c);
+  function vn(x, y, s, sd) {
+    x /= s; y /= s; const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+    const u = fx * fx * (3 - 2 * fx), w = fy * fy * (3 - 2 * fy);
+    const A = PH(xi, yi, sd), B = PH(xi + 1, yi, sd), C = PH(xi, yi + 1, sd), D = PH(xi + 1, yi + 1, sd);
+    return A + (B - A) * u + (C - A) * w + (A - B - C + D) * u * w;
+  }
+  const fbm = (x, y, s, sd) => vn(x, y, s, sd) * 0.62 + vn(x, y, s / 2, sd + 17) * 0.38;
+  const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, (a[3] || 0) + ((b[3] || 0) - (a[3] || 0)) * t];
+  const shd = (c, k) => [c[0] * k, c[1] * k, c[2] * k, c[3] || 0];
+  function hsv(h, s, v) { const i = Math.floor(h * 6), f = h * 6 - i, p = v * (1 - s), q = v * (1 - f * s), t = v * (1 - (1 - f) * s);
+    return [[v, t, p], [q, v, p], [p, v, t], [p, q, v], [t, p, v], [v, p, q]][((i % 6) + 6) % 6]; }
+  // celdas 2D con filas desplazadas: índice de celda y posición dentro (0..1)
+  function cell(z, y, sz, sy, off) { const r = Math.floor(y / sy), zz = z + (r & 1) * off, c = Math.floor(zz / sz); return { c, r, u: zz / sz - c, w: y / sy - r }; }
+  const SKULL = ['.###.', '#####', '#.#.#', '#####', '.#.#.'];
+  const DIA_COLS = [[0.9, 0.93, 0.97], [0.66, 0.8, 0.96], [0.76, 0.7, 0.93], [0.92, 0.74, 0.88], [0.62, 0.9, 0.92], [0.5, 0.62, 0.86], [0.82, 0.88, 0.98]];
+  const ICE_COLS = [[0.55, 0.85, 1], [0.75, 0.94, 1], [0.38, 0.66, 0.95], [0.9, 0.98, 1], [0.48, 0.78, 0.92]];
+  function facets(v, cols, S, glow) {
+    const u = Math.floor((v.z + v.y * 0.6) / S), w = Math.floor((v.y - v.z * 0.45 + v.x * 0.5) / S), xx = Math.floor(v.x / (S + 1));
+    const c = cols[Math.floor(PH(u + 11, w + 37, xx + 73) * cols.length) % cols.length];
+    const fx = (v.z + v.y * 0.6) / S - u, fy = (v.y - v.z * 0.45 + v.x * 0.5) / S - w;
+    const k = 0.78 + 0.32 * (fx * 0.6 + fy * 0.4);
+    if (PH(v.x + 5, v.y + 9, v.z + 3) > 0.975) return [1, 1, 1, 0.35];
+    return [c[0] * k, c[1] * k, c[2] * k, glow];
+  }
+  // camuflaje digital: bloques de 2×2 en cuatro tonos
+  function digi(v, z, y, T, sd) {
+    const bz = Math.floor(v.z / 2), by = Math.floor(v.y / 2), bx = Math.floor(v.x / 2);
+    const t = fbm(bz * 2, by * 2 + bx, 5, sd) + (PH(bz, by, bx + sd) - 0.5) * 0.3;
+    return T[t < 0.36 ? 0 : t < 0.5 ? 1 : t < 0.64 ? 2 : 3];
+  }
+  // rayas de tigre verticales y onduladas: base + variación, y color de la raya
+  function tiger(z, y, B, V, S) {
+    const s = Math.sin(z * 0.7 + Math.sin(y * 0.35 + fbm(z, y, 8, 71) * 3) * 2);
+    if (s > 0.7 + (fbm(z, y, 4, 73) - 0.5) * 0.4) return S;
+    const n = fbm(z, y, 5, 75); return [B[0] + n * V[0], B[1] + n * V[1], B[2] + n * V[2]];
+  }
+  const PATS = {
+    // ---- comunes ----
+    oxido(v, z, y) {
+      const n = fbm(z, y, 5, 1), h = PH(v.x, v.y, v.z);
+      if (n > 0.5) { const t = Math.min(1, (n - 0.5) * 4); let c = mix([0.5, 0.27, 0.13], [0.34, 0.15, 0.07], t);
+        if (h > 0.9) c = [0.78, 0.44, 0.18]; else if (h < 0.08) c = [0.18, 0.08, 0.04]; return c; }
+      const m = 0.27 + n * 0.12; return h > 0.94 ? [m + 0.18, m + 0.17, m + 0.16] : [m, m * 0.96, m * 0.94];
+    },
+    podrido(v, z, y) {
+      const n = fbm(z, y, 4, 3), b = fbm(z + 40, y, 6, 9), h = PH(v.x + 2, v.y, v.z);
+      if (h > 0.985) return [0.85, 0.9, 0.3, 0.35];
+      if (b > 0.72) return [0.36, 0.06, 0.06];
+      if (b > 0.64) return [0.58, 0.22, 0.2];
+      return n < 0.42 ? [0.2, 0.3, 0.15] : n < 0.6 ? [0.34, 0.47, 0.24] : [0.5, 0.6, 0.33];
+    },
+    hueso(v, z, y) {
+      const n = fbm(z, y, 6, 5), c1 = vn(z, y, 4, 11), c2 = vn(z + 9, y, 7, 13);
+      if (Math.abs(c1 - 0.5) < 0.035 || Math.abs(c2 - 0.5) < 0.025) return [0.3, 0.22, 0.16];
+      const c = mix([0.7, 0.64, 0.52], [0.93, 0.89, 0.79], n);
+      return fbm(z, y + 20, 5, 15) > 0.7 ? shd(mix(c, [0.7, 0.58, 0.32], 0.5), 0.92) : c;
+    },
+    sangre(v, z, y) {
+      const drip = vn(z * 3, y * 0.22, 3, 4), n = fbm(z, y, 5, 6), h = PH(v.x + 7, v.y, v.z);
+      if (drip > 0.66) return h > 0.93 ? [0.85, 0.12, 0.1, 0.12] : [0.62, 0.04, 0.05];
+      if (drip > 0.6) return [0.42, 0.03, 0.04];
+      return n > 0.62 ? [0.14, 0.02, 0.02] : [0.3 + n * 0.08, 0.03, 0.04];
+    },
+    oro(v, z, y) {
+      if (PH(v.x + 3, v.y + 1, v.z) > 0.99) return [1, 0.92, 0.65, 0.06];
+      if (Math.abs(Math.sin(z * 0.5 + Math.sin(y * 0.7) * 1.5)) > 0.965) return [0.5, 0.32, 0.08];
+      const k = 0.84 + 0.16 * Math.sin(z * 0.9 + y * 0.15) + (fbm(z, y, 6, 8) - 0.5) * 0.15;
+      return [0.95 * k, 0.72 * k, 0.22 * k, 0];
+    },
+    neon(v) {
+      const yy = v.y, seg = Math.floor(v.z / 6);
+      const hor = ((yy % 4) + 4) % 4 === 0 && PH(seg, yy, 1) > 0.38;
+      const ver = ((v.z % 6) + 6) % 6 === 0 && PH(seg, Math.floor(yy / 4), 2) > 0.55;
+      if (hor && ver) return [0.75, 1, 0.7, 1];
+      if (hor || ver) return [0.25, 1, 0.3, 0.8];
+      const n = 0.06 + PH(v.x, v.y, v.z) * 0.03; return [n, n, n * 1.15];
+    },
+    carbono(v, z, y) {
+      const cz = Math.floor(v.z / 2), cy = Math.floor(v.y / 2), along = ((cz + cy) & 1) ? (v.z & 1) : (v.y & 1);
+      const k = 0.9 + 0.2 * Math.sin(z * 0.15 + y * 0.1);
+      return along ? [0.22 * k, 0.22 * k, 0.25 * k] : [0.06 * k, 0.06 * k, 0.07 * k];
+    },
+    cristal(v) { return facets(v, ICE_COLS, 4, 0.04); },
+    diamante(v) { return facets(v, DIA_COLS, 3, 0); },
+    agua(v, z, y) {        // franjas onduladas de azules con espuma clara
+      const t = y + Math.sin(z * 0.32 + y * 0.2) * 1.8 + (fbm(z, y, 6, 121) - 0.5) * 2, b = Math.floor(t / 2), f = t / 2 - b;
+      const C = [[0.15, 0.55, 0.75], [0.25, 0.75, 0.9], [0.08, 0.35, 0.6]][((b % 3) + 3) % 3];
+      return f < 0.18 && ((b % 3) + 3) % 3 === 1 ? [0.82, 0.95, 1] : C;
+    },
+    digital(v, z, y) { return digi(v, z, y, [[0.14, 0.15, 0.17], [0.24, 0.26, 0.29], [0.38, 0.41, 0.45], [0.55, 0.58, 0.62]], 131); },
+    artico(v, z, y) { return digi(v, z, y, [[0.5, 0.56, 0.64], [0.72, 0.8, 0.88], [0.88, 0.9, 0.93], [0.97, 0.98, 1]], 137); },
+    desierto(v, z, y) {
+      const n = fbm(z, y, 6, 141), m = fbm(z + 50, y, 4, 143);
+      if (m > 0.68) return [0.45, 0.34, 0.22];
+      return n < 0.45 ? [0.76, 0.64, 0.45] : n < 0.6 ? [0.66, 0.54, 0.36] : [0.56, 0.44, 0.29];
+    },
+    bosque(v, z, y) {
+      const n = fbm(z * 0.7, y, 5, 151), m = fbm(z, y * 0.8, 4, 153);
+      if (m > 0.7) return [0.08, 0.08, 0.06];
+      return n < 0.4 ? [0.36, 0.4, 0.22] : n < 0.55 ? [0.2, 0.26, 0.13] : [0.42, 0.32, 0.2];
+    },
+    glam(v, z, y) {        // rosa con lentejuelas y algún brillo
+      if (PH(v.x + 9, v.y + 4, v.z) > 0.975) return [1, 0.92, 0.97, 0.25];
+      const c = mix([0.98, 0.5, 0.75], [0.72, 0.22, 0.52], fbm(z, y, 7, 161));
+      return ((v.z + v.y + v.x) & 1) ? shd(c, 1.08) : shd(c, 0.92);
+    },
+    beicon(v, z, y) {      // vetas onduladas de tocino
+      const t = y * 0.9 + Math.sin(z * 0.3) * 1.5 + fbm(z, y, 5, 171) * 2, b = ((Math.floor(t / 1.5) % 4) + 4) % 4;
+      return [[0.85, 0.35, 0.35], [0.95, 0.8, 0.72], [0.6, 0.15, 0.15], [0.95, 0.65, 0.6]][b];
+    },
+    paladin(v, z, y) {     // blanco con cruces doradas y gema azul
+      const q = cell(v.z, v.y, 6, 6, 3), iz = Math.floor(q.u * 6) - 3, iy = Math.floor(q.w * 6) - 3;
+      if (iz === 0 && iy === 0) return [0.25, 0.4, 0.85, 0.15];
+      if ((iz === 0 && Math.abs(iy) <= 2) || (iy === 0 && Math.abs(iz) <= 2)) return [0.9, 0.68, 0.25];
+      if (iz === -3 || iy === -3) return [0.7, 0.71, 0.75];
+      const n = 0.86 + fbm(z, y, 6, 181) * 0.08; return [n, n, n * 1.03];
+    },
+    vibora(v, z, y) {      // dibujo de serpiente: rombos oscuros con borde negro y centro claro sobre escamas
+      const a = (z + y * 1.5) / 7, b = (z - y * 1.5) / 7, fa = a - Math.floor(a) - 0.5, fb = b - Math.floor(b) - 0.5, d = Math.abs(fa) + Math.abs(fb);
+      const sc = ((v.z + v.y) & 1) ? 0.9 : 1;
+      if (d < 0.1) return shd([0.72, 0.66, 0.3], sc);
+      if (d < 0.3) return shd([0.24, 0.18, 0.09], sc);
+      if (d < 0.37) return [0.05, 0.04, 0.03];
+      const n = fbm(z, y, 5, 107); return shd([0.5 + n * 0.12, 0.5 + n * 0.1, 0.18], sc);
+    },
+    billetes(v, z, y) {    // fajos de billetes verdes: borde, retrato ovalado y números en las esquinas
+      const q = cell(v.z, v.y, 9, 5, 4), iz = Math.floor(q.u * 9), iy = Math.floor(q.w * 5), h = PH(q.c, q.r, 111);
+      if (iz === 0 || iy === 0) return [0.2, 0.3, 0.18];
+      const base = h < 0.5 ? [0.66, 0.8, 0.58] : [0.58, 0.74, 0.52];
+      const dz = (iz - 4.5) / 1.8, dy = (iy - 2.5) / 1.5, r = dz * dz + dy * dy;
+      if (r < 1) return r < 0.4 ? [0.3, 0.44, 0.3] : [0.44, 0.58, 0.4];
+      if ((iz === 1 || iz === 8) && (iy === 1 || iy === 4)) return [0.95, 0.82, 0.35];
+      return PH(v.x, v.y, v.z) > 0.9 ? shd(base, 0.9) : base;
+    },
+    // ---- especiales, inspiradas en camuflajes de Black Ops 2 ----
+    elegancia(v, z, y) {   // negro con filigrana dorada
+      const f1 = Math.abs(Math.sin(z * 0.55 + Math.sin(y * 0.6) * 1.8)), f2 = Math.abs(Math.sin(y * 0.6 + Math.sin(z * 0.45) * 2.2));
+      if (f1 > 0.975 || f2 > 0.98) return PH(v.x, v.y, v.z) > 0.9 ? [1, 0.88, 0.5, 0.15] : [0.85, 0.64, 0.24];
+      const n = 0.05 + fbm(z, y, 6, 2) * 0.05; return [n, n * 0.9, n];
+    },
+    fiesta(v, z, y) {      // rayas diagonales de colores sobre negro
+      const s = Math.floor((z + y) / 2.5);
+      if (((s % 3) + 3) % 3 === 2) return [0.05, 0.05, 0.06];
+      const c = hsv(((s * 0.137) % 1 + 1) % 1, 0.85, 1); return [c[0], c[1], c[2], 0.12];
+    },
+    comic(v, z, y) {       // viñeta de cómic: tintas planas, tramado de puntos y contorno negro
+      const band = (zz, yy) => { const n = fbm(zz, yy, 7, 3); return n < 0.4 ? 0 : n < 0.58 ? 1 : 2; };
+      const b = band(z, y);
+      if (b !== band(z + 1, y) || b !== band(z, y + 1)) return [0.04, 0.04, 0.05];
+      const C = [[0.95, 0.2, 0.15], [1, 0.84, 0.15], [0.2, 0.68, 0.95]][b];
+      const gz = ((v.z % 3) + 3) % 3, gy = ((v.y % 3) + 3) % 3;
+      return gz === 1 && gy === 1 && b !== 1 ? [0.05, 0.05, 0.06] : C;
+    },
+    kryptek(v, z, y) {     // manchas por capas con contorno y escamas hexagonales
+      const band = (zz, yy) => { const n = fbm(zz, yy, 5, 21); return n < 0.4 ? 0 : n < 0.56 ? 1 : 2; };
+      const b = band(z, y);
+      if (b !== band(z + 1, y) || b !== band(z, y + 1)) return [0.09, 0.09, 0.08];
+      const C = [[0.44, 0.42, 0.31], [0.29, 0.32, 0.21], [0.58, 0.55, 0.42]][b];
+      const q = cell(z, y, 3, 3, 1.5); return q.u < 0.34 || q.w < 0.34 ? shd(C, 0.82) : C;
+    },
+    fantasma(v, z, y) {    // blanco con rayas negras de tigre
+      const s = Math.sin(z * 0.45 + (fbm(z, y, 6, 31) - 0.5) * 7);
+      if (s > 0.74) return [0.07, 0.07, 0.08];
+      if (s > 0.6) return [0.38, 0.39, 0.42];
+      const n = 0.78 + fbm(z, y, 5, 33) * 0.16; return [n, n, n * 1.02];
+    },
+    grafiti(v, z, y) {     // hormigón con manchas de spray de colores
+      const P = [[1, 0.25, 0.6], [0.3, 0.9, 0.3], [0.2, 0.55, 1], [1, 0.8, 0.1]];
+      for (let i = 0; i < 4; i++) { const n = fbm(z + i * 31, y + i * 13, 5, 70 + i * 5); if (n > 0.66) return P[i]; if (n > 0.62) return [0.05, 0.05, 0.06]; }
+      const g = 0.4 + fbm(z, y, 3, 88) * 0.12; return [g, g, g * 1.04];
+    },
+    calaveras(v, z, y) {   // calaveras de hueso sobre fondo oscuro
+      const q = cell(v.z, v.y, 7, 7, 3.5), lz = Math.floor(q.u * 7) - 1, ly = 5 - Math.floor(q.w * 7);
+      if (lz >= 0 && lz < 5 && ly >= 0 && ly < 5 && SKULL[ly][lz] === '#') return ly === 4 ? [0.62, 0.57, 0.48] : [0.86, 0.81, 0.69];
+      const n = fbm(z, y, 5, 44); return [0.12 + n * 0.08, 0.07 + n * 0.03, 0.07 + n * 0.03];
+    },
+    jungla(v, z, y) {      // hojas verdes y pardas
+      const n = fbm(z, y, 5, 51), l = vn(z * 1.6, y, 3, 53);
+      if (l > 0.68) return [0.12, 0.1, 0.06];
+      return n < 0.38 ? [0.16, 0.22, 0.1] : n < 0.52 ? [0.29, 0.38, 0.17] : n < 0.64 ? [0.43, 0.35, 0.2] : [0.36, 0.46, 0.2];
+    },
+    cyborg(v, z, y) {      // placas metálicas con juntas, remaches y luces azules
+      const q = cell(v.z, v.y, 7, 5, 3), h = PH(q.c, q.r, 61);
+      const iz = Math.floor(q.u * 7), iy = Math.floor(q.w * 5);
+      if (iz === 0 || iy === 0) return [0.05, 0.05, 0.06];
+      if ((iz === 1 || iz === 6) && (iy === 1 || iy === 4)) return [0.78, 0.8, 0.84];
+      if (h > 0.68 && iy === 2 && iz > 1 && iz < 6) return [0.3, 0.75, 1, 0.75];
+      return h < 0.33 ? [0.5, 0.52, 0.56] : h < 0.66 ? [0.32, 0.34, 0.38] : [0.62, 0.63, 0.66];
+    },
+    tigre(v, z, y) { return tiger(z, y, [0.85, 0.33, 0.06], [0.1, 0.12, 0], [0.06, 0.04, 0.03]); },        // naranja con rayas negras
+    tigreAzul(v, z, y) { return tiger(z, y, [0.28, 0.58, 0.95], [0.1, 0.1, 0.05], [0.03, 0.05, 0.13]); },   // azul con rayas azul noche
+    dragon(v, z, y) {      // escamas rojas con borde oscuro y alguna dorada
+      const q = cell(z, y, 3, 2, 1.5), h = PH(q.c, q.r, 81);
+      if (q.w < 0.3) return [0.14, 0.02, 0.02];
+      if (h > 0.92) return [0.9, 0.6, 0.15];
+      const k = 0.55 + q.w * 0.45; return [0.85 * k, 0.1 * k, 0.05 * k];
+    },
+    e115(v, z, y) {        // roca con grietas de un verde que brilla
+      const a = Math.abs(vn(z, y, 5, 41) - 0.5), b = Math.abs(vn(z + 7, y, 3, 43) - 0.5);
+      if (a < 0.045 || b < 0.03) return [0.4, 1, 0.35, 0.5];
+      if (a < 0.08) return [0.16, 0.34, 0.15, 0.15];
+      const n = 0.11 + fbm(z, y, 4, 45) * 0.08; return [n, n * 0.95, n * 1.1];
+    },
+    masalla(v, z, y) {     // púrpura con volutas azules que brillan
+      const w = fbm(z, y, 5, 51);
+      if (Math.abs(Math.sin(w * 15)) > 0.88) return [0.35, 0.75, 1, 0.6];
+      return mix([0.06, 0.04, 0.14], [0.2, 0.1, 0.36], fbm(z, y, 7, 55));
+    },
+    flor(v, z, y) {        // flores de cerezo y ramas sobre fondo claro
+      const q = cell(v.z, v.y, 5, 5, 2.5), h = PH(q.c, q.r, 91), iz = Math.floor(q.u * 5) - 2, iy = Math.floor(q.w * 5) - 2;
+      if (h > 0.45) { if (iz === 0 && iy === 0) return [1, 0.88, 0.45]; if (Math.abs(iz) + Math.abs(iy) === 1) return [1, 0.55, 0.72]; }
+      if (Math.abs(vn(z, y, 6, 93) - 0.5) < 0.04) return [0.28, 0.16, 0.12];
+      const n = 0.86 + fbm(z, y, 5, 95) * 0.1; return [n, n * 0.94, n * 0.94];
+    },
+    tinta(v, z, y) {       // pergamino con trazos de pincel y sellos rojos
+      if (Math.abs(vn(z * 0.6, y * 2, 4, 61) - 0.5) < 0.06) return [0.06, 0.05, 0.05];
+      const q = cell(v.z, v.y, 9, 6, 4); if (PH(q.c, q.r, 63) > 0.8 && q.u > 0.55 && q.u < 0.8 && q.w > 0.4 && q.w < 0.75) return [0.75, 0.08, 0.06];
+      const n = fbm(z, y, 5, 65); return [0.84 + n * 0.08, 0.77 + n * 0.08, 0.6 + n * 0.08];
+    },
+  };
+  function patColor(name, v, k) {
+    const c = PATS[name](v, v.z, v.y + v.x * 0.7);
+    return [Math.min(1, c[0] * k), Math.min(1, c[1] * k), Math.min(1, c[2] * k), (c[3] || 0) * (k < 0.7 ? 0.5 : 1)];
+  }
   function coloredModel(id, skinId, form, extras, atts) {
     const key = id + ':' + skinId + ':' + (form || '') + (extras ? ':x' : '') + (atts && atts.length ? ':' + atts.join('+') : '');
     if (cache[key]) return cache[key];
@@ -1101,7 +1346,7 @@
     const pal = { ...AMMO_PAL, ...DEFAULT_PAL[id], ...((form && DEFAULT_PAL[id + ':' + form]) || {}), ...(skin.pal || {}) };
     const out = base.map((v) => {
       let c = pal[v.tag] || [1, 0, 1];
-      if (skin.pal && skin.pal.checker && (v.tag === 'main' || v.tag === 'dark') && ((v.x + v.y + v.z) & 1)) c = [c[0] * 1.6, c[1] * 1.6, c[2] * 1.7];
+      if (skin.pal && skin.pal.pat) { const pk = PAT_TAGS[v.tag] || (PAT_EXTRA[id] && PAT_EXTRA[id][v.tag]); if (pk) c = patColor(skin.pal.pat, v, pk); }
       if (AMMO_PAL[v.tag]) c = AMMO_PAL[v.tag];
       if (ATT_PAL[v.tag]) c = ATT_PAL[v.tag];
       // las balas que asoman por arriba del cargador van aparte: el cargador que se tira sale vacío
@@ -1138,5 +1383,5 @@
   for (const id of ['crossbow', 'dbarrel', 'lmg', 'flamer', 'raygun', 'nailgun', 'harpoon']) DEFS[id].sfx = id;
   DEFS.dual.sfx = 'pistol';
 
-  VX.Weapons = { DEFS, GUNS, SKINS, SPECIAL, skinsFor, findSkin, MODELS, KNIVES, PISTOLS, ULT, ultColor, coloredModel, applyPistolForm, skinLabel, skinPal, ATTACH, attFits };
+  VX.Weapons = { DEFS, GUNS, SKINS, SPECIAL, SHOP_SKINS, patColor, skinsFor, findSkin, MODELS, KNIVES, PISTOLS, ULT, ultColor, coloredModel, applyPistolForm, skinLabel, skinPal, ATTACH, attFits };
 })();

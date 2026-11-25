@@ -1344,7 +1344,9 @@
       if (res.torso === 'halved') { game.hud.toast('¡PARTIDO EN DOS!'); this.hp = 0; }
       // cráneo roto = muerte. «Roto» = le queda menos de esta parte: en el piso 1, el 55 % (45 % destrozado);
       // en los pisos altos hay que destrozar más, hasta el 70 % en el piso 40. Los cráneos de hueso, algo más duros
+      let headDone = false;
       if (b.broken('head', Math.max(0.3, (this.T.bones ? 0.5 : 0.55) - (this.lvl || 0) * 0.0065))) {
+        headDone = true;
         if (!b.byName.head.detached) b.detach('head', game.gibs, dir[0] * 3, 2.5, dir[2] * 3);
         game.stats.headshots++;
         VX.Profile.add('headshots', 1, game);
@@ -1368,7 +1370,15 @@
         if (this.armsLost >= 2 && !this.biter) { this.biter = true; if (!this.spitting) this.windup = 0; }
       }
       if (b.ratio('torso') < (this.T.bones ? 0.22 : 0.4) && (this.T.bones || this.hp < this.maxHp * 0.6)) this.hp = 0;   // torso destrozado (con poca vida)
-      if (this.hp <= 0) { this.die(dir, game); return true; }
+      if (this.hp <= 0) {
+        // (0.64.5) el golpe que lo mata le ha dado en la cabeza: cuenta como tiro a la cabeza aunque el cráneo
+        // no llegue a romperse (los de hueso casi nunca se rompen del todo), y el esqueleto ya no se recompone
+        if (pn === 'head') {
+          this.headKill = true;
+          if (!headDone) { game.stats.headshots++; VX.Profile.add('headshots', 1, game); VX.Profile.addW(this.lastW, 'heads', 1, game); }
+        }
+        this.die(dir, game); return true;
+      }
       return false;
     }
 
@@ -1408,7 +1418,7 @@
       }
       const b = this.body;
       // el esqueleto se recompone una vez si no le rompes el cráneo
-      if (this.T.reassemble && !this.champion && !this.risen && !(b.byName.head.detached || b.broken('head', 0.55))) {
+      if (this.T.reassemble && !this.champion && !this.risen && !this.headKill && !(b.byName.head.detached || b.broken('head', 0.55))) {
         b.collapse(game.gibs, dir[0], dir[2], 1.5);
         VX.Audio.crumble();
         game.queueRise(this.x, this.z, this.elite);

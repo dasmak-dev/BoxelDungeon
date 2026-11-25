@@ -251,6 +251,7 @@
       // (0.63) la prosperidad de la hucha suma: +15 % desde el nivel 3 y siempre una rara en el 5
       const PT = PR.investTier(), rareP = PT >= 5 ? 1 : [0, 0.2, 0.35, 0.5][PR.shopUp('select')] + (PT >= 3 ? 0.15 : 0);
       const rareAt = Math.random() < rareP ? M.choice(slots.map((_, i) => i).filter((i) => i > 0)) : -1;
+      const camoAt = !game.daily && PR.shopSkinsLeft().length && slots.length > 3 && Math.random() < 0.4 ? slots.length - 1 : -1;
       const made = [];
       const add = (it) => { const r = game.pickups.addItem(it); made.push(r); return r; };
       let ui = 0;
@@ -261,6 +262,13 @@
           if (up) { add({ kind: 'upgrade', up, price: Math.round(VX.Upgrades.price(game) * 1.7), ...P, title: up.name + ' ★ RARA', desc: up.desc, color: up.color, shape: up.shape, onTake: (g) => g.stats.purchases++ }); return; }
         }
         const roll = Math.random();
+        // (0.64.2) a veces el último altar vende un camuflaje (para todas las armas, se queda para siempre)
+        if (i === camoAt) {
+          const sk = M.choice(PR.shopSkinsLeft());
+          add({ kind: 'camo', skin: sk.id, pat: sk.pal.pat, price: Math.round(sk.price * (game.priceMul || 1)), ...P, title: 'Camuflaje «' + sk.name + '»',
+            desc: 'Para todas tus armas, para siempre (se equipa en la Armería)', color: sk.pal.main, shape: 'star' });
+          return;
+        }
         if (i === 2 && gun) {
           const d = VX.Weapons.DEFS[gun];
           add({ kind: 'weapon', weapon: gun, price: d.price + game.floor * 2, ...P, title: d.name, desc: weaponDesc(gun), color: [1, 0.85, 0.5], shape: 'star' });
@@ -293,7 +301,7 @@
     // la campana: se lleva lo que no hayas comprado y pone género nuevo
     restockShop(game, room) {
       const slots = room.features.filter((f) => f.kind === 'shopSlot');
-      for (const it of game.pickups.items) if (it.shopRoom === room && !it.taken && (it.kind === 'upgrade' || it.kind === 'weapon' || it.kind === 'heal' || it.kind === 'throw' || it.kind === 'attach' || it.kind === 'gunUp')) {
+      for (const it of game.pickups.items) if (it.shopRoom === room && !it.taken && (it.kind === 'upgrade' || it.kind === 'weapon' || it.kind === 'heal' || it.kind === 'throw' || it.kind === 'attach' || it.kind === 'gunUp' || it.kind === 'camo')) {
         it.taken = true;
         for (let i = 0; i < 10; i++) game.particles.spawn(it.x, it.y, it.z, M.rand(-1, 1), M.rand(0.5, 2), M.rand(-1, 1), 1, 0.8, 0.3, 0.03, 0.6, 1, 1);
       }

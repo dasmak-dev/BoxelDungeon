@@ -189,7 +189,7 @@
         const p = s.cond ? `${Math.min(VX.Profile.statValue(s, this.weapon), s.cond.n)}/${s.cond.n}` : '';
         return `<button class="skin ${un ? '' : 'locked'} ${s.id === cur ? 'on' : ''} ${s.ultimate ? 'ult' : ''}" data-id="${s.id}">
           <span class="sw" style="background:linear-gradient(135deg, ${rgb(main)} 0 55%, ${rgb(acc)} 55% 100%)"></span>
-          <span class="nm">${s.ultimate ? '★ ' : s.special ? '◆ ESPECIAL · ' : ''}${VX.Weapons.skinLabel(s, this.weapon)}${un ? '' : ' 🔒'}</span>
+          <span class="nm">${s.ultimate ? '★ ' : s.special ? '◆ ESPECIAL · ' : s.shop ? '¤ TIENDA · ' : ''}${VX.Weapons.skinLabel(s, this.weapon)}${un ? '' : ' 🔒'}</span>
           <span class="ds">${un ? (s.id === cur ? 'Equipada' : 'Clic para equipar') : VX.Profile.condText(s, this.weapon)}</span>
           ${s.cond && !un ? `<span class="pb"><i style="width:${Math.round(prog * 100)}%"></i></span><span class="pt">${p}</span>` : ''}
         </button>`;

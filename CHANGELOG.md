@@ -3,6 +3,63 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [versionado semántico](https://semver.org/lang/es/).
 La versión actual también se ve en la esquina de la pantalla de título (`VX.VERSION` en `js/core/namespace.js`).
 
+## [0.64.5] — 2026-11-25
+
+- Arreglo: los esqueletos se recomponían aunque los mataras de un tiro a la cabeza.
+  - El cráneo de hueso casi nunca llegaba a «romperse» del todo; el disparo mataba por daño y el juego no lo contaba como tiro a la cabeza.
+  - Ahora, si el golpe que lo mata le da en la cabeza, se queda en el suelo y cuenta como tiro a la cabeza (estadísticas y misiones).
+  - Si lo matas por otro sitio (torso, piernas, explosión, fuego…), sigue levantándose una vez, como antes.
+
+## [0.64.4] — 2026-11-18
+
+- Coliseo (Horda) terminado y más grande:
+  - Arena de 80 × 50 m (antes 72 × 44); mapa de 116 × 90 m. Las máquinas de ventajas siguen junto al muro.
+  - Gradas altas macizas en dos tramos (13 filas) con pasillos, muretes con vomitorios y antorchas, escaleras radiales y esqueletos de espectadores.
+  - Fachada de tres órdenes con arcos, pilastras y cornisas; mástiles con antorchas y el velario a medio tender.
+  - Los túneles de las cuatro puertas siguen 9 m con bóveda, arcos, antorchas y un rastrillo cerrado al fondo (antes acababan en negro).
+  - Tribuna de los jueces acabada: columnas, toldo azul, sitial dorado y estandartes.
+  - Niebla más lejana para que se vea el conjunto.
+
+## [0.64.3] — 2026-11-18
+
+- «Agua» pasa a ser «Tigre azul»: rayas de tigre azul noche sobre azul. Se mantiene el progreso.
+- Quitado el camuflaje Víbora (antes Sangre): se parecía demasiado a Podrido.
+  - Si lo llevabas equipado, el arma vuelve a la skin original.
+  - La legendaria pide ahora 7 camuflajes en vez de 8.
+
+## [0.64.2] — 2026-11-18
+
+- Camuflajes de tienda (inspirados en Black Ops 2): Digital, Ártico, Coyote, Bosque, Glam, Beicon y Paladín.
+  - A veces el último altar de un vendedor (40 %) vende uno, como un bote de spray pintado con el camuflaje. Cuesta entre 160 y 300 de oro.
+  - Se compran una vez y valen para todas las armas, para siempre.
+  - Están ocultos en la Armería hasta que los compras; luego salen marcados «¤ TIENDA».
+  - No cuentan para el Oro, el Diamante ni la legendaria. No salen en la mazmorra diaria.
+- «Día de Muertos» pasa a ser «Agua»: franjas onduladas de azules con algo de espuma, un dibujo más simple. Se mantiene el progreso.
+
+## [0.64.1] — 2026-11-18
+
+- Cristal pasa a ser «Día de Muertos» (BO2): fondo negro con flores de cempasúchil, flores rosas y moradas, calaveritas y puntos turquesa. Ya no se confunde con Diamante.
+- Sangre pasa a ser «Víbora» (BO2) en todas las armas: rombos de serpiente con borde negro sobre escamas oliva.
+- La especial de la pistola pasa a ser «Billetes» (Benjamins de BO2): fajos verdes con retrato y esquinas doradas.
+- Se mantienen el progreso y las misiones de desbloqueo de las tres.
+
+## [0.64.0] — 2026-11-18
+
+- Todas las skins llevan ahora un dibujo propio vóxel a vóxel, no sólo colores:
+  - Óxido con manchas de herrumbre y picaduras; Podrido con moteado verde, carne y pústulas; Hueso con grietas.
+  - Sangre con chorretones; Oro cepillado y grabado; Neón con circuitos; Carbono con trama tejida; Cristal tallado en hielo.
+  - Brillan mucho menos: sólo trazos finos (circuitos, grietas, chispas).
+- Skins especiales cambiadas por camuflajes inspirados en Black Ops 2 (se conservan el progreso y las misiones):
+  - Pistola: Elegancia (filigrana dorada sobre negro). Subfusil: Fiesta (rayas de colores).
+  - Escopeta: Cómic (tintas planas y tramado). Rifle: Kryptek y Fantasma (rayas de tigre en blanco y negro).
+  - Lanzagranadas: Grafiti. Martillo: Calaveras. Ballesta: Jungla. Escopeta doble: Cíborg (placas y luces).
+  - Ametralladora: Tigre rojo. Lanzallamas: Dragón (escamas). Pistola de rayos: Elemento 115 (grietas verdes).
+  - Katana: Flor de cerezo y Arte de la guerra (tinta y sellos). Cuchillo: Más allá (volutas azules).
+
+## [0.63.6] — 2026-11-18
+
+- Skin Diamante rehecha al estilo del camuflaje Diamante de Black Ops 2: facetas talladas en tonos fríos e irisados (blanco, azul, lila, rosa, turquesa), sin brillo propio, con algún destello suelto.
+
 ## [0.63.5] — 2026-11-18
 
 - Más usos para el oro de la caja del mercader:

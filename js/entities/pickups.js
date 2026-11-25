@@ -72,6 +72,18 @@
   const J = (c, x, y, z, a = 0.08) => { const h = (M.hash3(x, y * 3, z * 7) - 0.5) * a; return [c[0] + h, c[1] + h, c[2] + h]; };
   const IRON = [0.28, 0.28, 0.31], DIRON = [0.16, 0.16, 0.18], BRASS = [0.85, 0.64, 0.25], WOOD = [0.42, 0.26, 0.13];
   const ITEM_MODELS = {
+    // (0.64.2) bote de spray pintado con el camuflaje que vende
+    spray: (pat) => build((put, box) => {
+      for (let y = 0; y <= 10; y++) for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) {
+        const d = Math.hypot(x, z); if (d > 3.3 || d < 2.2) continue;
+        if (y === 0 || y === 10) { put(x, y, z, [0.55, 0.56, 0.6]); continue; }
+        const c = VX.Weapons.patColor(pat, { x: 0, y: y, z: Math.round(Math.atan2(z, x) * 4), tag: 'main' }, 0.82);
+        put(x, y, z, [c[0], c[1], c[2]], c[3] || 0);
+      }
+      box(-1, 1, -1, 1, 9, 1, [0.2, 0.2, 0.22]);   // relleno
+      box(-2, 11, -2, 2, 12, 2, [0.7, 0.71, 0.75]); box(-1, 13, -1, 1, 13, 1, [0.85, 0.86, 0.9]);   // tapa
+      box(0, 14, 0, 0, 14, 1, [0.15, 0.15, 0.17]);   // boquilla
+    }),
     medkit: () => build((put, box) => {
       const R = [0.72, 0.1, 0.1];
       box(-6, 0, -3, 6, 7, 3, (x, y, z) => (Math.abs(x) === 6 && (y === 0 || y === 7)) || ((y === 0 || y === 7) && Math.abs(z) === 3) ? [0.5, 0.06, 0.06] : y === 5 ? [0.55, 0.07, 0.07] : J(R, x, y, z));
@@ -179,6 +191,7 @@
     else if (it.kind === 'rest') key = 'crystal';
     else if (it.kind === 'throw') key = it.type === 'molotov' ? 'molotov' : it.type === 'decoy' ? 'decoy' : 'frag';
     else if (it.kind === 'attach') key = 'scope';
+    else if (it.kind === 'camo') { key = 'camo:' + it.pat; make = () => ITEM_MODELS.spray(it.pat); }
     else if (it.kind === 'upgrade' || it.kind === 'offering' || it.kind === 'restock' || it.kind === 'mystery') {
       const rare = !!(it.up && (it.up.rare || it.up.curse === undefined && it.title && it.title.includes('★')));
       key = 'med:' + it.shape + ':' + (it.color || []).join(',') + (rare ? ':r' : '');
@@ -884,6 +897,13 @@
         const g = game.weapon.giveAttach(it.att, game);
         if (!g) { game.stats.gold += it.price; it.taken = false; VX.Audio.deny(); game.hud.toast('No le cabe a ninguna de tus armas'); return; }
         VX.Audio.upgrade(); if (it.price > 0) VX.Audio.buy();
+      } else if (it.kind === 'camo') {
+        const sk = VX.Weapons.findSkin(it.skin);
+        if (!sk || !VX.Profile.buyShopSkin(it.skin)) { game.stats.gold += it.price; it.taken = false; VX.Audio.deny(); game.hud.toast('Ya tienes ese camuflaje'); return; }
+        VX.Audio.upgrade(); VX.Audio.buy();
+        game.hud.banner('CAMUFLAJE: ' + sk.name.toUpperCase(), 'Ya en la Armería, para todas tus armas', 3);
+        game.stats.purchases++;
+        // se ven ya en la tienda los que quedan por comprar: si no queda ninguno, nada más
       } else if (it.kind === 'refill') {
         game.weapon.refillAll();
         VX.Audio.buy(); VX.Audio.reload();

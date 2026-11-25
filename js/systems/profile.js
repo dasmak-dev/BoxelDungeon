@@ -186,8 +186,12 @@
       return Math.min(1, this.statValue(skin, weapon) / skin.cond.n);
     },
 
+    // (0.64.2) camuflajes de tienda: se compran una vez y sirven para todas las armas
+    shopSkinsLeft() { const own = this.data.shopSkins || []; return VX.Weapons.SHOP_SKINS.filter((s) => !own.includes(s.id)); },
+    buyShopSkin(id) { if (!this.data.shopSkins) this.data.shopSkins = []; if (this.data.shopSkins.includes(id)) return false; this.data.shopSkins.push(id); this.dirty = true; this.save && this.save(); return true; },
+
     isUnlocked(weapon, skinId) {
-      return skinId === 'default' || this.data.unlocked.includes(weapon + ':' + skinId);
+      return skinId === 'default' || this.data.unlocked.includes(weapon + ':' + skinId) || (this.data.shopSkins || []).includes(skinId);
     },
 
     // ---- equipo: accesorios de arma y objetos arrojables (se desbloquean con misiones) ----
@@ -302,7 +306,7 @@
 
     skinFor(weaponId) {
       const s = this.data.skinSel[weaponId] || 'default';
-      return this.isUnlocked(weaponId, s) ? s : 'default';
+      return this.isUnlocked(weaponId, s) && VX.Weapons.findSkin(s) ? s : 'default';   // (0.64.3) una skin retirada vuelve a la original
     },
 
     setSkin(weaponId, skinId) {

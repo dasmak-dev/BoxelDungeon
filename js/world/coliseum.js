@@ -1,4 +1,4 @@
-// Mapa del modo Horda: el Coliseo (104 × 80 m), al anochecer.
+// Mapa del modo Horda: el Coliseo (116 × 90 m), al anochecer.
 // Empiezas en el centro de la arena. Alrededor: el podio de 4 m con su paseo, al que
 // se sube por cuatro escalinatas; detrás, las gradas en escalones (se puede correr por
 // ellas) y el palco imperial. En la arena: un estrado con obelisco, ruinas de un templo
@@ -7,9 +7,9 @@
 // trampillas del hipogeo. Por encima del muro, las gradas altas y el ático (decorado).
 (function () {
   const S = VX.S, M = VX.M, B = VX.Blocks;
-  const SX = 104, SZ = 80;
+  const SX = 116, SZ = 90;                // (0.64.4) antes 104 × 80: arena algo más grande
   const CXm = SX / 2, CZm = SZ / 2;      // centro de la arena (metros locales)
-  const A = 36, Bz = 22;                 // semiejes de la arena
+  const A = 40, Bz = 25;                 // semiejes de la arena (antes 36 × 22)
   const PODIUM = 4, STEPS = 8, STEP_D = 0.75, WALL = 10;   // podio, gradas y muro
   const G = { SAND: 0, STONEF: 1, BLOOD: 2 };
 
@@ -339,49 +339,155 @@
     chestSpot(ell(2, 0.6).x, ell(2, 0.6).z); chestSpot(ell(2, Math.PI + 0.6).x, ell(2, Math.PI + 0.6).z);
     r.merchantSpots.push({ x: wx(ell(2, Math.PI - 0.5).x), z: wz(ell(2, Math.PI - 0.5).z), name: 'el paseo del podio' });
 
-    // 7) por encima del muro: gradas altas, ático con arcos, mástiles y antorchas (decorado)
-    const ringBoxes = (o, y0, y1, col, seg = 2.6, e = 0) => {
-      const per = 2 * Math.PI * Math.sqrt(((A + o) ** 2 + (Bz + o) ** 2) / 2), n = Math.ceil(per / seg);
+    // 7) por encima del muro (decorado, 0.64.4): la cávea alta en dos tramos macizos con pasillos (precinciones),
+    //    escaleras radiales, vomitorios, antorchas y algún esqueleto de espectador; detrás, la fachada
+    //    con tres órdenes de arcos, cornisa, mástiles y el velario a medio tender
+    const perim = (o) => 2 * Math.PI * Math.sqrt(((A + o) ** 2 + (Bz + o) ** 2) / 2);
+    const ring = (o, y0, y1, col, depth = 1.6, seg = 2.4, e = 0, skip) => {
+      const n = Math.ceil(perim(o) / seg);
       for (let k = 0; k < n; k++) {
-        const th = (k + 0.5) / n * Math.PI * 2, p = ell(o, th);
-        dec(p.x, (y0 + y1) / 2, p.z, per / n + 0.15, y1 - y0, 1.6, col[0], col[1], col[2], e, Math.atan2(-p.tz, p.tx));
+        const th = (k + 0.5) / n * Math.PI * 2;
+        if (skip && skip(th, k)) continue;
+        const p = ell(o, th);
+        dec(p.x, (y0 + y1) / 2, p.z, perim(o) / n + 0.2, y1 - y0, depth, col[0], col[1], col[2], e, Math.atan2(-p.tz, p.tx));
       }
     };
-    for (let k = 0; k < 9; k++) {
-      const o = WALL + 0.9 + k * 1.5, top = 8.5 + (k + 1) * 1.3;
-      const c = 0.2 + (k % 2) * 0.03;
-      ringBoxes(o, top - 1.4, top, [c * 1.1, c * 0.95, c * 0.78]);
-      if (k % 3 === 2) {
-        // pasillos (vomitorios) oscuros cada pocos metros
-        const per = 2 * Math.PI * Math.sqrt(((A + o) ** 2 + (Bz + o) ** 2) / 2), n = Math.ceil(per / 9);
-        for (let j = 0; j < n; j++) { const th = (j + 0.3) / n * Math.PI * 2, p = ell(o - 0.85, th); dec(p.x, top - 0.9, p.z, 1.4, 1.6, 0.2, 0.02, 0.015, 0.015, 0, Math.atan2(-p.tz, p.tx)); }
+    const atGate = (th, w = 0.07) => Math.abs(Math.sin(th)) < w || Math.abs(Math.cos(th)) < w * 1.4;   // encima de las puertas
+    const WTOP = 8.5;                    // alto del muro de la arena (m)
+    const TIERS = [6, 7];                // filas de cada tramo
+    const RISE = 0.85, RUN = 1.35;       // cada fila: subida y fondo
+    let o = WALL + 1.05, y = WTOP;
+    const tiers = [];                    // { o, y } de cada fila, para escaleras y público
+    TIERS.forEach((nRows, sec) => {
+      // pasillo + balteo (murete con vomitorios y antorchas) antes de cada tramo
+      const bo = o + 0.4, by = y + 1.5;
+      ring(bo, WTOP - 0.5, by, [0.33, 0.29, 0.23], 1.0);
+      ring(bo - 0.05, by - 0.08, by + 0.12, [0.52, 0.47, 0.38], 1.15);                         // albardilla clara
+      const nv = Math.ceil(perim(bo) / 9);
+      for (let j = 0; j < nv; j++) {
+        const th = (j + 0.5) / nv * Math.PI * 2, p = ell(bo - 0.52, th), yaw = Math.atan2(-p.tz, p.tx);
+        if (atGate(th)) continue;
+        dec(p.x, y + 0.7, p.z, 1.3, 1.4, 0.1, 0.03, 0.02, 0.02, 0, yaw);                        // boca del vomitorio
+        dec(p.x, y + 1.45, p.z, 1.6, 0.14, 0.12, 0.5, 0.45, 0.36, 0, yaw);                      // dintel
+        const t = ell(bo - 0.55, th + Math.PI / nv);
+        dec(t.x, y + 1.0, t.z, 0.12, 0.3, 0.12, 0.2, 0.12, 0.06);
+        dec(t.x, y + 1.25, t.z, 0.2, 0.22, 0.2, 1, 0.55, 0.15, 1);                              // antorcha
       }
-    }
-    const atticO = WALL + 15, atticY = 8.5 + 10 * 1.3;
-    ringBoxes(atticO, 0, atticY + 7, [0.24, 0.21, 0.17], 3.2);
+      o = bo + 1.4; y = by;
+      for (let k = 0; k < nRows; k++) {
+        y += RISE;
+        const c = k % 2 ? [0.4, 0.36, 0.29] : [0.36, 0.32, 0.26];
+        ring(o, WTOP - 0.5, y, c, RUN + 0.1);
+        ring(o - RUN / 2 + 0.12, y - 0.05, y + 0.06, [0.5, 0.45, 0.37], 0.24);                 // canto del asiento
+        tiers.push({ o, y, sec });
+        o += RUN;
+      }
+    });
+    // escaleras radiales (una franja clara de peldaños) cada ~9 m del primer tramo
     {
-      const per = 2 * Math.PI * Math.sqrt(((A + atticO) ** 2 + (Bz + atticO) ** 2) / 2), n = Math.ceil(per / 4.5);
-      for (let j = 0; j < n; j++) {
-        const th = (j + 0.5) / n * Math.PI * 2, p = ell(atticO - 0.82, th), yaw = Math.atan2(-p.tz, p.tx);
-        dec(p.x, atticY + 2.8, p.z, 1.6, 2.6, 0.08, 0.025, 0.018, 0.02, 0, yaw);            // arco
-        dec(p.x, atticY + 4.25, p.z, 1.0, 0.4, 0.08, 0.025, 0.018, 0.02, 0, yaw);
-        if (j % 3 === 0) {
-          const m = ell(atticO - 1.2, th);
-          dec(m.x, atticY + 9, m.z, 0.25, 6, 0.25, 0.18, 0.12, 0.07);                     // mástil del velario
-          dec(m.x, atticY + 7.4, m.z, 0.3, 0.3, 0.3, 1, 0.55, 0.15, 1);                    // antorcha
+      const n0 = Math.ceil(perim(WALL + 4) / 9);
+      for (let j = 0; j < n0; j++) {
+        const th = j / n0 * Math.PI * 2;
+        if (atGate(th, 0.1)) continue;
+        for (const t of tiers) {
+          const p = ell(t.o, th), yaw = Math.atan2(-p.tz, p.tx);
+          dec(p.x, t.y + 0.02, p.z, 0.9, 0.08, RUN + 0.12, 0.56, 0.5, 0.41, 0, yaw);
+          dec(p.x, t.y - RISE / 2, p.z - 0, 0.92, RISE * 0.98, RUN * 0.5, 0.46, 0.41, 0.33, 0, yaw);
         }
       }
     }
-    // jirones del velario cruzando el cielo
-    for (let j = 0; j < 10; j++) {
-      const th = j / 10 * Math.PI * 2, p = ell(atticO - 2, th), q = ell(atticO - 9, th + 0.1);
-      const mx = (p.x + q.x) / 2, mz = (p.z + q.z) / 2, len = Math.hypot(p.x - q.x, p.z - q.z);
-      dec(mx, atticY + 7, mz, len, 0.05, 2.2, 0.32, 0.22, 0.14, 0, Math.atan2(-(q.z - p.z), q.x - p.x));
+    // público: esqueletos sentados aquí y allá (cráneo y torso)
+    for (const t of tiers) {
+      const n = Math.ceil(perim(t.o) / 1.1);
+      for (let k = 0; k < n; k++) {
+        if (hash(k, t.o, 7) > 0.07) continue;
+        const th = (k + 0.5) / n * Math.PI * 2;
+        if (atGate(th)) continue;
+        const p = ell(t.o + 0.2, th), yaw = Math.atan2(-p.tz, p.tx), b = 0.72 + hash(k, 3, t.o) * 0.15;
+        dec(p.x, t.y + 0.32, p.z, 0.34, 0.6, 0.22, b * 0.9, b * 0.86, b * 0.76, 0, yaw);
+        dec(p.x, t.y + 0.78, p.z, 0.28, 0.28, 0.28, b, b * 0.96, b * 0.86, 0, yaw);
+      }
+    }
+    // fachada: muro macizo de tres órdenes con arcos oscuros, pilastras, cornisas y ático
+    const FO = o + 0.8, F0 = WTOP - 0.5, FTOP = y + 7.5;
+    ring(FO, F0, FTOP, [0.3, 0.26, 0.21], 1.6, 3);
+    {
+      const n = Math.ceil(perim(FO) / 4.2), rows = [[y + 0.2, 2.6], [y + 3.3, 2.2]];
+      for (let j = 0; j < n; j++) {
+        const th = (j + 0.5) / n * Math.PI * 2, p = ell(FO - 0.82, th), yaw = Math.atan2(-p.tz, p.tx);
+        for (const [y0, hh] of rows) {
+          dec(p.x, y0 + hh / 2, p.z, 1.9, hh, 0.08, 0.025, 0.02, 0.022, 0, yaw);                // arco
+          dec(p.x, y0 + hh + 0.2, p.z, 1.2, 0.4, 0.08, 0.025, 0.02, 0.022, 0, yaw);
+        }
+        const q = ell(FO - 0.85, th + Math.PI / n);
+        dec(q.x, (y + FTOP) / 2 - 0.6, q.z, 0.55, FTOP - y - 1.2, 0.14, 0.42, 0.38, 0.31, 0, yaw);   // pilastra
+        if (j % 3 === 0) {
+          const m = ell(FO - 0.4, th);
+          dec(m.x, FTOP + 3, m.z, 0.28, 6, 0.28, 0.2, 0.13, 0.07);                              // mástil del velario
+          dec(m.x, FTOP + 0.4, m.z, 0.3, 0.3, 0.3, 1, 0.55, 0.15, 1);                            // antorcha en lo alto
+        }
+      }
+      for (const yy of [y + 3.05, y + 6.2, FTOP]) ring(FO - 0.1, yy - 0.12, yy + 0.18, [0.5, 0.45, 0.37], 1.9, 3);   // cornisas
+    }
+    // velario: lonas a franjas tendidas sobre la cávea, una sí y otra no, con sus cuerdas
+    {
+      const n = 24, VY = FTOP + 4.5;
+      for (let j = 0; j < n; j++) {
+        const th = (j + 0.5) / n * Math.PI * 2;
+        const p = ell(FO - 0.4, th), q = ell(WALL - 1, th + 0.02), yaw = Math.atan2(-(q.z - p.z), q.x - p.x);
+        const len = Math.hypot(p.x - q.x, p.z - q.z), mx = (p.x + q.x) / 2, mz = (p.z + q.z) / 2;
+        if (j % 2 === 0) {
+          const red = j % 4 === 0;
+          dec(mx, VY - 0.6, mz, len, 0.06, 3.2, red ? 0.42 : 0.62, red ? 0.1 : 0.52, red ? 0.08 : 0.38, 0, yaw);
+          dec(mx, VY - 0.55, mz, len, 0.06, 0.25, 0.26, 0.2, 0.13, 0, yaw);
+        } else {
+          dec(mx, VY, mz, len, 0.04, 0.04, 0.2, 0.15, 0.1, 0, yaw);                               // cuerda
+        }
+      }
+    }
+    // 8) los túneles de las puertas siguen por debajo de la cávea hasta un rastrillo cerrado
+    for (const g of GATES) {
+      const th = g.ax === 'x' ? (g.s > 0 ? 0 : Math.PI) : (g.s > 0 ? Math.PI / 2 : -Math.PI / 2);
+      const a = ell(WALL + 2.4, th), L = 9, hw = g.w / 2, TH = 3.5;
+      const ux = g.ax === 'x' ? g.s : 0, uz = g.ax === 'z' ? g.s : 0, vx = uz ? 1 : 0, vz = ux ? 1 : 0;
+      const yaw = g.ax === 'x' ? 0 : Math.PI / 2;
+      const cx = a.x + ux * L / 2, cz = a.z + uz * L / 2;
+      for (const sg of [-1, 1]) {
+        dec(cx + vx * sg * (hw + 0.4), TH / 2, cz + vz * sg * (hw + 0.4), L, TH, 0.8, 0.22, 0.19, 0.15, 0, yaw);    // paredes
+        for (let k = 1; k < L; k += 3) dec(a.x + ux * k + vx * sg * (hw - 0.05), 2.4, a.z + uz * k + vz * sg * (hw - 0.05), 0.12, 0.4, 0.12, 1, 0.55, 0.15, 1);   // antorchas
+      }
+      dec(cx, TH + 0.4, cz, L, 0.8, g.w + 1.6, 0.18, 0.15, 0.12, 0, yaw);                        // bóveda
+      for (let k = 0; k < L; k += 1.5) dec(a.x + ux * k, TH - 0.05, a.z + uz * k, 0.3, 0.12, g.w, 0.3, 0.26, 0.2, 0, yaw);   // arcos fajones
+      dec(cx, 0.01, cz, L, 0.02, g.w, 0.12, 0.1, 0.08, 0, yaw);                                   // suelo
+      const e = { x: a.x + ux * L, z: a.z + uz * L };
+      dec(e.x + ux * 0.6, TH / 2, e.z + uz * 0.6, 0.3, TH, g.w + 1, 0.02, 0.015, 0.015, 0, yaw); // fondo oscuro
+      for (let k = -hw + 0.3; k < hw; k += 0.45) dec(e.x + vx * k, TH / 2, e.z + vz * k, 0.09, TH, 0.09, 0.08, 0.08, 0.085);   // rastrillo cerrado
+      for (let h = 0.4; h < TH; h += 0.7) dec(e.x, h, e.z, 0.09, 0.08, g.w, 0.08, 0.08, 0.085, 0, yaw);
+      light(a.x + ux * L * 0.6, 2.4, a.z + uz * L * 0.6, 7, [1.1, 0.52, 0.15], { flick: true });
+    }
+
+    // 9) tribuna de los jueces (sur): columnas, toldo y estandartes, como el palco
+    {
+      const pz = CZm + Bz + 4.5;
+      for (const sx of [-3.6, 3.6]) for (const dz of [-3, 3]) {
+        const X = cm(CXm + sx), Z = cm(pz + dz);
+        fc(X - 1, 20, Z - 1, X + 1, H, Z + 1, B.MARBLE);
+      }
+      dec(CXm, 8.6, pz + 0.2, 9.5, 0.3, 7.2, 0.12, 0.2, 0.38);                                   // toldo azul
+      dec(CXm, 8.85, pz + 0.2, 10, 0.2, 7.6, 0.6, 0.48, 0.15, 0.2);
+      const X = cm(CXm), Z = cm(pz + 1.5);
+      fc(X - 2, 20, Z - 2, X + 2, 22, Z + 2, B.MARBLE); fc(X - 2, 22, Z - 2, X + 2, 26, Z - 1, B.GOLDB);   // sitial
+      for (const sx of [-3, 0, 3]) {
+        const zz = CZm + Bz + 0.06;
+        dec(CXm + sx, 2.9, zz, 1.2, 3.2, 0.06, 0.1, 0.18, 0.38);
+        dec(CXm + sx, 4.45, zz, 1.35, 0.15, 0.08, 0.7, 0.55, 0.15, 0.3);
+        dec(CXm + sx, 2.0, zz, 0.45, 0.45, 0.07, 0.7, 0.55, 0.15, 0.25);
+      }
     }
 
     // máquinas de ventajas junto al muro de la arena
-    K.machine(CXm - 30, CZm - 8, 'xp', 'coraza'); K.machine(CXm + 30, CZm + 8, 'xn', 'manos'); K.machine(CXm - 8, CZm + 18, 'zn', 'gatillo');
-    K.machine(CXm + 8, CZm - 18.5, 'zp', 'liebre'); K.machine(CXm + 18, CZm - 12, 'xn', 'aliento');
+    K.machine(CXm - 34, CZm - 8, 'xp', 'coraza'); K.machine(CXm + 34, CZm + 8, 'xn', 'manos'); K.machine(CXm - 8, CZm + 21, 'zn', 'gatillo');
+    K.machine(CXm + 8, CZm - 21.5, 'zp', 'liebre'); K.machine(CXm + 20, CZm - 14, 'xn', 'aliento');
     r.playerStart = { x: wx(CXm), z: wz(CZm + 6) };
   }
 
