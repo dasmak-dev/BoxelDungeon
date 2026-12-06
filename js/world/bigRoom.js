@@ -85,6 +85,9 @@
       if (this.walk) this.walkDirty.push(z * this.W + x);
     }
 
+    getNav() { this.getWalk(); return VX.Nav.single(this); }
+    dirtyWalk() { this.walk = null; }   // (los mapas grandes llevan su propio recálculo por zonas)
+
     getWalk() {
       if (!this.walk) { this.fullWalk(); this.walkDirty.length = 0; return this.walk; }
       if (this.walkDirty.length) {
@@ -98,6 +101,7 @@
           }
         }
         this.walkDirty.length = 0;
+        if (this.nav) VX.Nav.touch(this.nav);   // el mapa de caminos se rehace
       }
       return this.walk;
     }

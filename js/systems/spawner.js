@@ -446,6 +446,12 @@
       else { this.roomsSinceBoss++; if (this.secret && room.type === 'normal') this.secret.rooms--; }
       switch (client && (room.type === 'normal' || room.type === 'boss') ? 'none' : room.type) {
         case 'normal': {
+          // (0.66.1) alijo en lo alto de un balcón o una plataforma: oro y, a veces, un cofre misterioso
+          for (const f of room.features) if (f.kind === 'stash' && !f.done) {
+            f.done = true;
+            if (game.floor >= 2 && Math.random() < 0.3) game.pickups.addItem({ kind: 'chest', mimic: Math.random() < 0.3, price: 0, x: f.x, y: f.y, z: f.z, title: 'Cofre misterioso', desc: '¿Mejora rara… o mímico?', action: 'Abrir', color: [0.95, 0.7, 0.25], shape: 'chest' });
+            else game.pickups.dropGold(f.x, f.y + 0.4, f.z, 10 + game.floor * 2);
+          }
           const D = this.difficulty(game.floor);
           const fc = room.fc && room.fc.n != null ? room.fc : null;
           const n = fc ? fc.n : this.enemyCount(room, game.floor);
@@ -528,6 +534,7 @@
         climber: f >= 4 ? Math.min(0.12, (f - 3) * 0.025) : 0,
         // nuevos
         crow: f >= 3 ? Math.min(0.07, (f - 2) * 0.015) : 0,
+        stalker: f >= 6 ? Math.min(0.07, (f - 5) * 0.015) : 0,   // (0.66) reptante: por las paredes
         bloater: f >= 4 ? Math.min(0.08, (f - 3) * 0.02) : 0,
         screamer: f >= 5 ? Math.min(0.05, (f - 4) * 0.012) : 0,
         riot: f >= 6 ? Math.min(0.09, (f - 5) * 0.02) : 0,

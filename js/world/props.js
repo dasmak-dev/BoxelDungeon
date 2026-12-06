@@ -970,7 +970,7 @@
           const i0 = Math.floor(x0 / PV), j0 = Math.floor(y0 / PV), k0 = Math.floor(z0 / PV);
           for (let j = j0; j < j0 + per; j++) for (let k = k0; k < k0 + per; k++) for (let i = i0; i < i0 + per; i++) if (this.has(i, j, k)) return true;
           if (r.grid[cell] === VX.Blocks.PROP) r.grid[cell] = 0;
-          r.walk = null;
+          r.dirtyWalk ? r.dirtyWalk() : (r.walk = null);
           return false;
         });
       }

@@ -48,6 +48,7 @@
   // rondas especiales (0.57): raras (≈12 % de las oleadas desde la 4, nunca con jefe ni con evento), de un tipo o una pareja
   const SPECIALS = {
     cuervos: { name: 'BANDADA', sub: 'Sólo cuervos: mira al cielo', kinds: ['crow'], count: 1.2 },
+    reptantes: { name: 'POR LAS PAREDES', sub: 'Reptantes: mira a los muros', kinds: ['stalker', 'stalker', 'runner'], count: 0.7 },
     explosivos: { name: '¡TODO EXPLOTA!', sub: 'Sólo zombis explosivos: no los dejes acercarse', kinds: ['exploder'], count: 0.75 },
     caballeros: { name: 'CARGA DE CABALLERÍA', sub: 'Caballeros negros y corredores, mitad y mitad', kinds: ['knight', 'runner'], count: 0.5 },
     ratas: { name: 'PLAGA', sub: 'Un mar de ratas gigantes', kinds: ['rat'], count: 2 },
@@ -197,7 +198,7 @@
         const pool = ['runner', 'dog', 'spitter'];
         if (n >= 3) pool.push('brute', 'exploder', 'shielder', 'skeleton');
         if (n >= 4) pool.push('climber', 'crow', 'archer');
-        if (n >= 5) pool.push('bloater', 'screamer', 'rat');
+        if (n >= 5) pool.push('bloater', 'screamer', 'rat', 'stalker');
         if (n >= 6) pool.push('riot', 'sporeling', 'miner');
         const k = Math.min(pool.length, n < 3 ? 2 : n < 6 ? 3 : n < 12 ? 4 : 5), mix = [];
         while (mix.length < k) { const c = M.choice(pool); if (!mix.includes(c)) mix.push(c); }

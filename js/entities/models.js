@@ -1613,7 +1613,12 @@
       eye: [1, 0.1, 0.1], tear: 0.4, style: 'gaunt', jaw: true, claws: true, barefoot: true, ribs: true,
       hair: [0.85, 0.85, 0.82, 0.8], extras: ['hairLong'], headFwd: 1,
     }),
-    crow: () => ({ v: 0.05 }),   // más grande desde la 0.35 para que se le pueda dar
+    crow: () => ({ v: 0.05 }),
+    // (0.66) Reptante: piel pálida y tirante, patas largas y finas, garras; ojos verdes
+    stalker: () => ({
+      v: 0.045, quad: true, leg: [3, 15, 3], torso: [9, 7, 19], head: [7, 6, 9],
+      fur: pick([[0.66, 0.67, 0.6], [0.58, 0.6, 0.56], [0.7, 0.64, 0.58]]), eye: [0.45, 1, 0.4], snout: 2, ribs: true, claws: true,
+    }),   // más grande desde la 0.35 para que se le pueda dar
     knight: () => ({
       v: 0.055, leg: [6, 18, 6], torso: [13, 15, 8], arm: [5, 17, 5], head: [8, 8, 8],
       skin: [0.07, 0.07, 0.085], shirt: [0.07, 0.07, 0.085], sleeve: [0.07, 0.07, 0.085], pants: [0.07, 0.07, 0.085], shoes: [0.05, 0.05, 0.06],

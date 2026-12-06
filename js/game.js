@@ -513,7 +513,7 @@
         // ¿atascado?
         const g = this.world.groundAt(e.x, e.z);
         const out = !cr.contains(e.x, e.z) || e.y < g - 1.2 || e.y < -4 ||
-          (!e.T.fly && this.world.boxCollides(e.x - 0.15, e.y + 0.5, e.z - 0.15, e.x + 0.15, e.y + 1.1, e.z + 0.15));
+          (!e.T.fly && !e.T.wall && this.world.boxCollides(e.x - 0.15, e.y + 0.5, e.z - 0.15, e.x + 0.15, e.y + 1.1, e.z + 0.15));
         e._wOut = out ? (e._wOut || 0) + 0.5 : 0;
         if (e._wOut >= 3) { e._wOut = 0; this.watchPull(e, cr, false); continue; }
         // los últimos, escondidos sin que nadie les dé
@@ -813,7 +813,7 @@
       near.forEach((f, i) => {
         if (f.seed === undefined) { f.seed = Math.random() * 50; f.t0 = f.t; }
         const life = Math.min(1, f.t / 1) * Math.min(1, (f.t0 - f.t + 0.1) / 0.4);
-        const gy = this.world.groundAt(f.x, f.z);
+        const gy = f.gy !== undefined ? f.gy : this.world.groundAt(f.x, f.z);
         const R = f.r * 0.9;
         if (i < 4) this.fireVolume(b, f.x, gy, f.z, R, R, 0.7 + f.r * 0.6, t, f.seed, 0.9 + life * 0.45);
         // brasas en el suelo
@@ -1067,7 +1067,7 @@
     addShell(x, y, z, vx, vy, vz, big) {
       const sh = this.shells || (this.shells = []);
       if (sh.length > 350) sh.splice(0, 30);
-      sh.push({ x, y, z, vx, vy, vz, big, rest: false, yaw: Math.random() * 6.3, roll: 0, gy: this.world.groundAt(x, z) });
+      sh.push({ x, y, z, vx, vy, vz, big, rest: false, yaw: Math.random() * 6.3, roll: 0, gy: this.world.groundAt(x, z, y) });
     }
     updateShells(dt) {
       const sh = this.shells; if (!sh || !sh.length) return;
@@ -1140,8 +1140,9 @@
         f.x += f.vx * dt; f.z += f.vz * dt; f.y += f.vy * dt;
         const gx = f.cx + f.x, gz = f.cz + f.z;
         // suelo bajo toda la huella del trozo (no sólo el centro)
-        let ground = this.world.groundAt(gx, gz);
-        for (const [sx, sz] of [[f.minX, f.minZ], [f.maxX, f.minZ], [f.minX, f.maxZ], [f.maxX, f.maxZ]]) ground = Math.max(ground, Math.min(f.minY - 0.01, this.world.groundAt(sx + f.x, sz + f.z)));
+        const fy0 = f.y + f.minY + 0.3;   // (0.65) el suelo bajo el trozo, no el de la planta de abajo
+        let ground = this.world.groundAt(gx, gz, fy0);
+        for (const [sx, sz] of [[f.minX, f.minZ], [f.maxX, f.minZ], [f.minX, f.maxZ], [f.maxX, f.maxZ]]) ground = Math.max(ground, Math.min(f.minY - 0.01, this.world.groundAt(sx + f.x, sz + f.z, fy0)));
         if (f.minY + f.y <= ground + 0.02 || f.t > 4) {
           f.dead = true;
           const speed = -f.vy, mass = f.n;
@@ -1194,7 +1195,7 @@
       // la navegación: en los mapas grandes de la Horda sólo se recalcula la zona tocada (rehacerla entera
       // costaba 6-10 ms, un tirón en cada derrumbe); en las salas de la mazmorra, que son pequeñas, entera
       if (r.big && r.walk) for (const [x, , z] of cells) r.walkDirty.push(z * r.W + x);
-      else r.walk = null;
+      else r.dirtyWalk();
       r.mapVersion++;
       // cuánto cae: hasta lo primero sólido bajo cada columna
       const low = new Map();
@@ -1298,7 +1299,7 @@
         const P = this.player;
         if (this.state === 'playing' && inside(P.x, P.z)) { this.dmgSrc = 'Un derrumbe'; P.damage(30, cx, cz, this); this.dmgSrc = null; }
       }
-      if (!r.big) r.walk = null;   // (en los mapas grandes, r.set ya ha marcado las zonas tocadas)
+      if (!r.big) r.dirtyWalk();   // (en los mapas grandes, r.set ya ha marcado las zonas tocadas)
       // lo que ha caído puede haber dejado otra cosa sin apoyo
       void placed;
     }
@@ -1356,13 +1357,13 @@
       this.oils.push({ x, z, r, cells, y: this.world.groundAt(x, z) });
     }
 
-    addFire(x, z, r, t, kind = 'fire') {
+    addFire(x, z, r, t, kind = 'fire', y) {   // y (0.65): altura de lo que arde, para el piso de arriba
       // no apilar fuegos encima de otros
       for (const f of this.fires) if (f.kind === kind && Math.hypot(f.x - x, f.z - z) < Math.max(f.r, r) * 0.7) { f.t = Math.max(f.t, t); return; }
       if (this.fires.length > 40) this.fires.shift();
-      this.fires.push({ x, z, r, t, t0: t, tick: 0, kind, born: this.time || 0, seed: Math.random() * 100, gy: this.world ? this.world.groundAt(x, z) : 0 });
+      this.fires.push({ x, z, r, t, t0: t, tick: 0, kind, born: this.time || 0, seed: Math.random() * 100, gy: this.world ? this.world.groundAt(x, z, y) : 0 });
       // (0.61) el fuego deja el suelo chamuscado
-      if (kind === 'fire' && this.world && this.decals) { const gy = this.world.groundAt(x, z); for (let i = 0; i < 3; i++) this.decals.push({ x: x + M.rand(-r, r) * 0.5, y: gy, z: z + M.rand(-r, r) * 0.5, axis: 1, sign: 1, s: r * M.rand(0.5, 0.9), r: 0.025, g: 0.02, b: 0.018, life: 1 }); }
+      if (kind === 'fire' && this.world && this.decals) { const gy = this.world.groundAt(x, z, y); for (let i = 0; i < 3; i++) this.decals.push({ x: x + M.rand(-r, r) * 0.5, y: gy, z: z + M.rand(-r, r) * 0.5, axis: 1, sign: 1, s: r * M.rand(0.5, 0.9), r: 0.025, g: 0.02, b: 0.018, life: 1 }); }
     }
 
     // Avisos en el suelo (raíces, impactos): círculo que se llena y luego golpea
@@ -1438,12 +1439,12 @@
         if (f.tick > 0) continue;
         f.tick = 0.3;
         if (poison) {   // nube venenosa: daña al jugador (también en el aire), no quema
-          if (this.state === 'playing' && Math.hypot(P.x - f.x, P.z - f.z) < f.r && P.y < this.world.groundAt(P.x, P.z) + 2) { this.dmgSrc = 'El fuego'; P.damage(4, undefined, undefined, this); this.dmgSrc = null; if (f.slow) P.slowT = Math.max(P.slowT || 0, 0.5); }
+          if (this.state === 'playing' && Math.hypot(P.x - f.x, P.z - f.z) < f.r && P.y < f.gy + 2 && P.y > f.gy - 0.6) { this.dmgSrc = 'El fuego'; P.damage(4, undefined, undefined, this); this.dmgSrc = null; if (f.slow) P.slowT = Math.max(P.slowT || 0, 0.5); }
           continue;
         }
         for (const e of this.enemies) if (!e.dead && !e.isBoss && Math.hypot(e.x - f.x, e.z - f.z) < f.r + 0.2 && !(e.T && e.T.fireImmune)) e.burn = Math.max(e.burn || 0, 2);
         // el jugador sólo se quema mientras pisa las llamas: al salir deja de hacerle daño
-        if (this.state === 'playing' && Math.hypot(P.x - f.x, P.z - f.z) < f.r * 0.9 && P.y < this.world.groundAt(P.x, P.z) + 0.4) P.fireTouch(5, this);
+        if (this.state === 'playing' && Math.hypot(P.x - f.x, P.z - f.z) < f.r * 0.9 && P.y < f.gy + 0.4 && P.y > f.gy - 0.6) P.fireTouch(5, this);
         if (this.currentRoom && !this.fireBusy(this.currentRoom)) for (const p of this.currentRoom.props) if (!p.dead && p.flammable && Math.hypot(p.cx - f.x, p.cz - f.z) < f.r + 0.1 && Math.random() < 0.15) p.ignite();
         this.igniteAt(f.x, f.z, f.r);
       }
@@ -1490,14 +1491,14 @@
     }
 
     // ---------------- Esqueletos que se recomponen ----------------
-    queueRise(x, z, elite) { this.rises.push({ x, z, t: 3.2, elite }); }
+    queueRise(x, z, elite, y) { this.rises.push({ x, z, y, t: 3.2, elite }); }
 
     updateRises(dt) {
       for (const r of this.rises) {
         r.t -= dt;
-        if (Math.random() < 0.3) this.particles.spawn(r.x + M.rand(-0.4, 0.4), this.world.groundAt(r.x, r.z) + 0.05, r.z + M.rand(-0.4, 0.4), 0, M.rand(0.5, 1.5), 0, 0.85, 0.8, 0.68, 0.04, 0.5);
+        if (Math.random() < 0.3) this.particles.spawn(r.x + M.rand(-0.4, 0.4), this.world.groundAt(r.x, r.z, r.y) + 0.05, r.z + M.rand(-0.4, 0.4), 0, M.rand(0.5, 1.5), 0, 0.85, 0.8, 0.68, 0.04, 0.5);
         if (r.t <= 0) {
-          const z = new VX.Zombie('skeleton', r.x, r.z, this.floor, { y: this.world.groundAt(r.x, r.z), elite: r.elite });
+          const z = new VX.Zombie('skeleton', r.x, r.z, this.floor, { y: this.world.groundAt(r.x, r.z, r.y), elite: r.elite });
           z.risen = true; z.hp *= 0.6;
           this.enemies.push(z);
           VX.Audio.snap(); VX.Audio.groan();
@@ -1525,7 +1526,7 @@
     }
     dropKey(tier, x, y, z) {
       const K = VX.KEY_TIERS[tier] || VX.KEY_TIERS.wood;
-      const ground = this.world.groundAt(x, z);
+      const ground = this.world.groundAt(x, z, y);
       // la llave sale despedida y cae al suelo
       this.pickups.addItem({ kind: 'key', color3: tier, price: 0, x, y: Math.max(y, ground), z, fall: true, vy: 2.5, title: 'Llave ' + K.name, desc: 'Para cerraduras y la máquina de chicles. ' + K.desc, action: 'Coger', color: K.col, shape: 'key' });
       VX.Audio.reward && VX.Audio.reward();
@@ -1683,7 +1684,7 @@
       const P = this.player;
       const dp = Math.hypot(P.x - e.x, P.y + 0.9 - e.y, P.z - e.z);
       if (dp < R && this.state === 'playing' && e.selfK !== 0) { const ds = this.dmgSrc; this.dmgSrc = ds || (e.weapon ? 'Tu propia explosión' : 'Una explosión'); P.damage(e.dmg * (e.selfK ?? 0.35) * (1 - dp / R), e.x, e.z, this); this.dmgSrc = ds; }
-      this.blasts.push({ x: e.x, y: e.y, z: e.z, R: sm ? R : Math.max(1.2, R), t: 0, seed: Math.random() * 100, gy: this.world.groundAt(e.x, e.z), pop: sm });
+      this.blasts.push({ x: e.x, y: e.y, z: e.z, R: sm ? R : Math.max(1.2, R), t: 0, seed: Math.random() * 100, gy: this.world.groundAt(e.x, e.z, e.y), pop: sm });
       this.stirFog(e.x, e.z, Math.max(1.2, R) * 2.4, 1, 0.12);
       if (this.blasts.length > 16) { const i = this.blasts.findIndex((x) => x.pop); this.blasts.splice(i >= 0 ? i : 0, 1); }
       // chispas rápidas, escombros que caen y brasas que suben despacio
@@ -2193,9 +2194,9 @@
         let fx = VX.Coop.flowExtra();
         if (VX.Throw.decoys.length) { fx = fx ? fx.slice() : []; for (const d of VX.Throw.decoys) if (!d.dead) fx.push(d.x, d.z); }
         // cooperativo: si el anfitrión está en el suelo o muerto, los caminos llevan a los que siguen en pie
-        let ox = P.x, oz = P.z;
-        if (VX.Coop.isHost && (VX.Coop.down || VX.Coop.deadWait || P.dead) && fx && fx.length >= 2) { ox = fx[0]; oz = fx[1]; }
-        this.world.updateFlow(this.currentRoom, ox, oz, dt, fx);
+        let ox = P.x, oz = P.z, oy = P.y;
+        if (VX.Coop.isHost && (VX.Coop.down || VX.Coop.deadWait || P.dead) && fx && fx.length >= 2) { ox = fx[0]; oz = fx[1]; oy = undefined; }
+        this.world.updateFlow(this.currentRoom, ox, oz, dt, fx, oy);
       }
 
       this.enemyLod();   // detalle de cada zombi según la distancia y la calidad
@@ -2227,7 +2228,7 @@
 
       for (const c of this.corpses) c.update(dt, this);
       // (0.61) cuando un cadáver se va, queda un charco de sangre (la sala guarda las huellas de la pelea)
-      for (const c of this.corpses) if (c.life <= 0 && !c.marked && c.body) { c.marked = true; const gy = this.world.groundAt(c.body.x, c.body.z); for (let i = 0; i < 3; i++) this.addDecal(c.body.x + M.rand(-0.35, 0.35), gy, c.body.z + M.rand(-0.35, 0.35), 1, M.rand(0.2, 0.3)); }
+      for (const c of this.corpses) if (c.life <= 0 && !c.marked && c.body) { c.marked = true; const gy = this.world.groundAt(c.body.x, c.body.z, c.body.y); for (let i = 0; i < 3; i++) this.addDecal(c.body.x + M.rand(-0.35, 0.35), gy, c.body.z + M.rand(-0.35, 0.35), 1, M.rand(0.2, 0.3)); }
       this.corpses = VX.M.compact(this.corpses, (c) => c.life > 0);
       this.updateShells(dt);
       VX.Gib.dust = 0;
@@ -2247,7 +2248,7 @@
         this.pieceT = 0.4;
         for (const p of this.currentRoom.props) {
           if (p.dead || p.type !== 'piece' || p.alive <= 0) continue;
-          const g = Math.max(this.world.groundAt(p.ox + p.w * VX.PV * 0.5, p.oz + p.d * VX.PV * 0.5), this.world.groundAt(p.ox + 0.05, p.oz + 0.05), this.world.groundAt(p.ox + p.w * VX.PV - 0.05, p.oz + p.d * VX.PV - 0.05));
+          const py = p.oy + 0.05, g = Math.max(this.world.groundAt(p.ox + p.w * VX.PV * 0.5, p.oz + p.d * VX.PV * 0.5, py), this.world.groundAt(p.ox + 0.05, p.oz + 0.05, py), this.world.groundAt(p.ox + p.w * VX.PV - 0.05, p.oz + p.d * VX.PV - 0.05, py));
           if (p.oy - g > 0.15) p.collapse(this, 0, 0);
         }
       }
@@ -2349,10 +2350,10 @@
         p.vy -= (p.g ?? 18) * dt;
         p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
         if (p.dynamite) {
-          const gy = this.world.groundAt(p.x, p.z);
+          const gy = this.world.groundAt(p.x, p.z, p.y);
           if (p.y <= gy + 0.06 || this.world.isSolidAt(p.x, p.y, p.z)) {
             if (this.world.isSolidAt(p.x, p.y, p.z)) { p.x -= p.vx * dt; p.z -= p.vz * dt; }
-            p.y = this.world.groundAt(p.x, p.z) + 0.06; p.fuse = 1.1; p.vx = p.vy = p.vz = 0; VX.Audio.click && VX.Audio.click();
+            p.y = this.world.groundAt(p.x, p.z, p.y) + 0.06; p.fuse = 1.1; p.vx = p.vy = p.vz = 0; VX.Audio.click && VX.Audio.click();
           }
           p.rot += dt * 8;
           continue;
@@ -2361,7 +2362,7 @@
         if (p.arrow) {
           const dp = Math.hypot(P.x - p.x, P.y + 1 - p.y, P.z - p.z);
           if (dp < 0.55 && this.state === 'playing') { p.dead = true; this.dmgSrc = p.src || 'Un proyectil'; P.damage(p.dmg, p.x - p.vx, p.z - p.vz, this); this.dmgSrc = null; VX.Audio.flesh(); continue; }
-          if (p.life <= 0 || p.y < this.world.groundAt(p.x, p.z) || this.world.isSolidAt(p.x, p.y, p.z)) {
+          if (p.life <= 0 || p.y < this.world.groundAt(p.x, p.z, p.y) || this.world.isSolidAt(p.x, p.y, p.z)) {
             p.dead = true; VX.Audio.wall();
             // la flecha se queda clavada un rato
             this.stuckArrows = (this.stuckArrows || []);
@@ -2384,7 +2385,7 @@
             // el saco revienta y salen crías
             for (let k = 0; k < 2; k++) this.spawner.spawnZombieNear(this, p.x, p.z, 1.2, p.spawn);
           }
-          if (p.sap) (this.sapPuddles || (this.sapPuddles = [])).push({ x: p.x, z: p.z, y: this.world.groundAt(p.x, p.z), t: 7, seed: Math.random() * 9 });
+          if (p.sap) (this.sapPuddles || (this.sapPuddles = [])).push({ x: p.x, z: p.z, y: this.world.groundAt(p.x, p.z, p.y), t: 7, seed: Math.random() * 9 });
           if (p.acid) {
             VX.Audio.flesh();
             // el ácido corroe los objetos que alcanza

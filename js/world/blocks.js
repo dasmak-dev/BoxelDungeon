@@ -77,6 +77,7 @@
     LOCKR: 85, LOCKB: 86, LOCKY: 87,   // placa de color de las puertas cerradas con llave (roja, azul, dorada)
     // cubierta del barco (0.54): la cubierta ya no es el suelo del mapa sino una losa de bloques (hay un piso debajo)
     SDECK: 88, SDECKB: 89, SDECK2: 90, SHATCH: 91, SHATCH2: 92, SPAINT: 93, STILE: 94,
+    BOOKS: 95,    // (0.65) estantería llena de libros (madera con lomos de colores)
   };
 
   // hp: vida del bloque (Infinity = indestructible)
@@ -179,6 +180,7 @@
   B.info[B.SHATCH2] = { solid: true, hp: Infinity, color: [0.085, 0.14, 0.14], vary: 0.03, shiny: 0.2 };
   B.info[B.SPAINT] = { solid: true, hp: Infinity, color: [0.6, 0.53, 0.12], vary: 0.06 };                     // franjas amarillas
   B.info[B.STILE] = { solid: true, hp: Infinity, color: [0.27, 0.27, 0.28], vary: 0.05 };                      // baldosa interior
+  B.info[B.BOOKS] = { solid: true, hp: 10, color: [0.3, 0.19, 0.1], vary: 0.05, books: true };                  // estantería con libros
   // celdas que no se dibujan (colisión de objetos, límites del mapa)
   B.invisible = new Uint8Array(256);
   for (let i = 0; i < B.info.length; i++) if (B.info[i] && B.info[i].invisible) B.invisible[i] = 1;
@@ -242,6 +244,12 @@
       const k = H(x >> 1, y, z >> 1), P = [[0.8, 0.2, 0.15], [0.2, 0.45, 0.8], [0.9, 0.75, 0.2], [0.25, 0.65, 0.3], [0.85, 0.85, 0.8], [0.6, 0.3, 0.6]];
       const c = P[Math.floor(k * P.length) % P.length], d = 0.8 + H(x, y, z) * 0.3;
       out[0] = c[0] * d; out[1] = c[1] * d; out[2] = c[2] * d;
+    }
+    if (inf.books && y % 4 !== 3) {
+      // lomos de libros: uno por vóxel a lo largo de la balda, de colores apagados; algún hueco
+      const k = H(x + z * 3, y >> 2, 11), P = [[0.45, 0.12, 0.1], [0.16, 0.24, 0.4], [0.2, 0.32, 0.18], [0.5, 0.4, 0.22], [0.32, 0.18, 0.32], [0.55, 0.5, 0.42]];
+      if (k < 0.08) { out[0] = 0.08; out[1] = 0.06; out[2] = 0.05; }
+      else { const c = P[Math.floor(k * 977) % P.length], d = 0.8 + H(x, y, z) * 0.3; out[0] = c[0] * d; out[1] = c[1] * d; out[2] = c[2] * d; if (y % 4 === 1 && k > 0.9) { out[0] = 0.75; out[1] = 0.6; out[2] = 0.25; } }
     }
     if (inf.glass && H(x, y, z) < 0.08) { out[0] += 0.08; out[1] += 0.1; out[2] += 0.12; }   // reflejos
     if (inf.glow && H(x, y + 3, z) < 0.18) { out[0] = 0.55; out[1] = 1; out[2] = 0.8; out[3] = 0.85; }   // frutos/brotes luminosos

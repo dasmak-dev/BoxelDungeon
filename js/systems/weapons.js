@@ -757,24 +757,29 @@
       return vox;
     },
     // hoja larga y curva con línea de templado, habaki, tsuba calada, empuñadura trenzada con menuki y kashira
+    // (0.66.2) hoja más ancha (5 vóxeles de alto) y con cuerpo: lomo y nervio de 3 de grueso, filo de 1
     katana() {
       const { vox, add } = builder();
-      for (let z = -62; z <= -5; z++) {
-        const t = (-5 - z) / 57, curve = Math.round(t * t * 3);
-        const tip = z < -57 ? Math.round((z + 62) * 0.5) : 2;
-        const top = curve + Math.max(0, tip), hamon = curve + ((Math.floor(z / 3) & 1) ? 1 : 0);
-        for (let y = curve; y <= top; y++) add(0, 0, y, y, z, z, y === top ? 'steel' : y <= hamon && z > -58 ? 'steel' : 'blade');
-        if (z > -54 && z < -10) add(-1, 1, top, top, z, z, 'blade', (x) => x !== 0 && z % 9 === 0);   // shinogi
+      for (let z = -64; z <= -5; z++) {
+        const t = (-5 - z) / 59, curve = Math.round(t * t * 3.5);
+        const H = z < -55 ? Math.max(0, Math.round((z + 64) * 0.5)) : 4;     // la punta (kissaki) se estrecha
+        const top = curve + H, wave = (Math.floor(z / 3) & 1) ? 1 : 0;
+        for (let y = curve; y <= top; y++) {
+          const back = y >= top - 1 && H >= 3;                              // lomo y nervio (shinogi): con cuerpo
+          const tag = y === top ? 'steel' : y === curve ? 'steel' : y <= curve + 1 + wave && z > -58 ? 'steel' : 'blade';   // filo y templado (hamon) brillantes
+          add(back ? -1 : 0, back ? 1 : 0, y, y, z, z, tag);
+        }
+        if (H >= 3 && z > -54 && z < -10 && z % 8 === 0) add(-1, 1, top - 2, top - 2, z, z, 'blade', (x) => x !== 0);   // vetas del nervio
       }
-      add(-1, 1, -1, 3, -7, -5, 'accent', (x, y) => !((x !== 0) && (y === -1 || y === 3)));   // habaki
-      for (let r = 0; r <= 3; r++) for (let a = 0; a < 24; a++) {                             // tsuba calada
-        const th = a / 24 * Math.PI * 2, x = Math.round(Math.cos(th) * r), y = 1 + Math.round(Math.sin(th) * r);
-        add(x, x, y, y, -4, -4, r === 3 ? 'accent' : r === 2 && a % 6 < 2 ? 'dark' : 'dark');
+      add(-1, 1, -1, 5, -8, -5, 'accent', (x, y) => !((x !== 0) && (y === -1 || y === 5)));   // habaki
+      for (let r = 0; r <= 4; r++) for (let a = 0; a < 32; a++) {                             // tsuba calada
+        const th = a / 32 * Math.PI * 2, x = Math.round(Math.cos(th) * r), y = 2 + Math.round(Math.sin(th) * r);
+        add(x, x, y, y, -4, -3, r === 4 ? 'accent' : r === 3 && a % 8 < 3 ? 'accent' : 'dark');
       }
-      add(-1, 1, -1, 3, -3, 14, 'grip', (x, y, z) => !(((y + z) % 3 === 0) && x !== 0));
-      add(-1, 1, -1, 3, -3, 14, 'dark', (x, y, z) => ((y + z) % 3 === 0) && x !== 0);
-      add(-2, -2, 1, 1, 4, 6, 'accent'); add(2, 2, 1, 1, 4, 6, 'accent');                    // menuki
-      add(-1, 1, -1, 3, 15, 16, 'steel', (x, y, z) => !(z === 16 && (x !== 0) && (y === -1 || y === 3))); add(0, 0, 1, 1, 17, 17, 'accent');   // kashira
+      add(-1, 1, -1, 4, -2, 15, 'grip', (x, y, z) => !(((y + z) % 3 === 0) && x !== 0));
+      add(-1, 1, -1, 4, -2, 15, 'dark', (x, y, z) => ((y + z) % 3 === 0) && x !== 0);
+      add(-2, -2, 1, 2, 4, 7, 'accent'); add(2, 2, 1, 2, 4, 7, 'accent');                    // menuki
+      add(-1, 1, -1, 4, 16, 17, 'steel', (x, y, z) => !(z === 17 && (x !== 0) && (y === -1 || y === 4))); add(0, 0, 1, 2, 18, 18, 'accent');   // kashira
       return vox;
     },
     // daga de doble filo con nervio central, guarda curvada, mango de alambre trenzado y pomo con gema

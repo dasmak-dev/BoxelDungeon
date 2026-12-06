@@ -10,6 +10,7 @@
     exploder: 'Se hincha y revienta. Dispárale de lejos.',
     shielder: 'Su escudo de hierro aguanta balas hasta romperse.',
     climber: 'Trepa por todo y salta sobre tu espalda.',
+    stalker: 'Anda por las paredes. Te salta encima y vuelve al muro, o te escupe ácido desde arriba.',
     dog: 'Ronda en círculos y se lanza a morder.',
     skeleton: 'La Cripta. Se recompone si no le rompes el cráneo.',
     rat: 'Las Cloacas. Llegan en manada.',
@@ -39,14 +40,14 @@
   // Dónde aparece cada enemigo y cómo vencerlo
   const WHERE = {
     walker: 'Todos los biomas', runner: 'Todos los biomas', brute: 'Todos (desde el piso 3)', spitter: 'Todos los biomas', exploder: 'Todos los biomas',
-    shielder: 'Todos los biomas', climber: 'Todos los biomas', dog: 'Todos los biomas', skeleton: 'Cripta y Vacío', rat: 'Cloacas', ember: 'Forja y Vacío',
+    stalker: 'Todos (desde el piso 6) y Horda', shielder: 'Todos los biomas', climber: 'Todos los biomas', dog: 'Todos los biomas', skeleton: 'Cripta y Vacío', rat: 'Cloacas', ember: 'Forja y Vacío',
     archer: 'Cripta y Vacío', necro: 'Cripta, Jardín y Vacío', mimic: 'Cofres misteriosos', miner: 'Minas', sporeling: 'Jardín fúngico',
     bloater: 'Todos (pisos altos) y Horda', knight: 'Mazmorra, desde el piso 8 (más en Cripta, Forja y Vacío)', revenant: 'Mazmorra, desde el piso 6 (más en Cripta y Jardín)', hydra: 'Mazmorra, desde el piso 7', riot: 'Todos (pisos altos) y Horda', screamer: 'Todos (pisos altos) y Horda', crow: 'Todos (pisos altos) y Horda',
   };
   const WEAK = {
     walker: 'La cabeza. Rómpele una pierna y se arrastra.', runner: 'Espera a que se lance y dispárale de frente.', brute: 'Esquiva la embestida contra un muro y remátalo aturdido.',
     spitter: 'Acércate: cuerpo a cuerpo apenas se defiende.', exploder: 'Dispárale lejos y que reviente entre los demás.', shielder: 'Rodéalo o rompe el escudo con explosivos.',
-    climber: 'Mira arriba; cae en cuanto le das.', dog: 'Escopeta cuando salte.', skeleton: 'Rómpele el cráneo o se vuelve a montar.', rat: 'Perdigones: llegan juntas.',
+    stalker: 'Dale fuerte en la pared y se cae; en el suelo es frágil.', climber: 'Mira arriba; cae en cuanto le das.', dog: 'Escopeta cuando salte.', skeleton: 'Rómpele el cráneo o se vuelve a montar.', rat: 'Perdigones: llegan juntas.',
     ember: 'No le prendas fuego: es inmune. Agua y balas.', archer: 'Cúbrete y corta la distancia.', necro: 'El primero de la sala: sin él no se levantan.',
     mimic: 'Explosivos y distancia; muerde fuerte.', miner: 'Apágale la lámpara en la oscuridad: dispara a la luz.', sporeling: 'Mátalo de lejos para que la nube no te alcance.',
     bloater: 'De lejos y fuera de su nube.', knight: 'El corazón violeta del pecho, dentro de la jaula dorada. Rodearlo no sirve: hay que apuntar.', revenant: 'Cualquier parte; después, destroza la pila de carne y huesos antes de que deje de latir.', hydra: 'La flor, sobre todo dentro de la boca cuando la abre para morder (x4). El fuego y los explosivos cauterizan: ni brota ni le salen dos cabezas. Rompe los brotes antes de que se junten.', riot: 'Piernas, espalda o explosivos.', screamer: 'Cállalo antes de que grite.', crow: 'Escopeta, lanzallamas o ráfagas.',

@@ -25,6 +25,8 @@
       // techo según el bioma (más alto en la Forja); algunas plantillas piden más
       const zh = (VX.ZONES && VX.ZONES[opts.zone || 0] && VX.ZONES[opts.zone || 0].ceil) || 12;
       this.h = Math.max(template.h || 10, (type === 'normal' || type === 'boss') ? zh : 11);
+      // (0.66.1) las salas que van a tener una pasarela o un balcón, más altas (1,5 m)
+      if (VX.Heights && VX.Heights.plan(this, template, type)) this.h += VX.Heights.UP;
       this.W = this.w * K; this.D = this.d * K; this.H = this.h * K;
       this.cu = this.w / 2; this.cuz = this.d / 2;
       this.cx = this.W / 2; this.cz = this.D / 2;
@@ -53,6 +55,7 @@
       this.torches = [];
       this.walk = null;
       this.hmap = null;
+      this.nav = null; this.navDirty = false; this.navT = 0; this.navLive = false;
       this.mapVersion = 0;
       this.pendingWaves = 0;
       this.spikes = [];
@@ -94,25 +97,48 @@
 
     place(ox, oz) { this.ox = ox; this.oz = oz; }
 
-    // Despeja un pasillo de 4 × 4 m delante de cada puerta: ninguna estructura, relieve
-    // ni objeto puede tapar la entrada o la salida
-    clearDoorways() {
-      const BL = VX.Blocks, cu = Math.round(this.cu * 2), cuz = Math.round(this.cuz * 2), half = 8, depth = 16;
+    // Despeja un pasillo delante de cada puerta: ninguna estructura, relieve ni objeto puede tapar la
+    // entrada o la salida. (0.66) Se hace dos veces: tras la plantilla y, al final de todo (final = true),
+    // otra vez más ancho, por lo que se añade después (techo, trampas, objetos, detalle del suelo…).
+    // Lo que pasa por encima de la puerta sin tocar el suelo (una galería, un puente) se queda.
+    clearDoorways(final = false) {
+      const BL = VX.Blocks, cu = Math.round(this.cu * 2), cuz = Math.round(this.cuz * 2);
+      const half = final ? 10 : 8, depth = final ? 20 : 16, DH = 12;   // DH: alto de la puerta (vóxeles)
       for (const s in this.doors) {
         let x0, x1, z0, z1;
         if (s === 'zn') { x0 = cu - half; x1 = cu + half; z0 = 2; z1 = 2 + depth; }
         else if (s === 'zp') { x0 = cu - half; x1 = cu + half; z0 = this.D - 2 - depth; z1 = this.D - 2; }
         else if (s === 'xn') { z0 = cuz - half; z1 = cuz + half; x0 = 2; x1 = 2 + depth; }
         else { z0 = cuz - half; z1 = cuz + half; x0 = this.W - 2 - depth; x1 = this.W - 2; }
-        for (let y = 0; y < this.ceilBase; y++)
-          for (let z = Math.max(2, z0); z < Math.min(this.D - 2, z1); z++)
-            for (let x = Math.max(2, x0); x < Math.min(this.W - 2, x1); x++) {
+        for (let z = Math.max(2, z0); z < Math.min(this.D - 2, z1); z++)
+          for (let x = Math.max(2, x0); x < Math.min(this.W - 2, x1); x++) {
+            // ¿la columna toca el suelo (hasta la altura de la puerta)? entonces fuera entera; si no, es algo que pasa por encima
+            let low = false;
+            for (let y = 0; y < DH && !low; y++) { const t = this.grid[this.idx(x, y, z)]; if (t && t !== BL.BEDROCK) low = true; }
+            if (!low) continue;
+            for (let y = 0; y < this.ceilBase; y++) {
               const i = this.idx(x, y, z), t = this.grid[i];
               if (t && t !== BL.BEDROCK) { this.grid[i] = 0; this.hp[i] = 0; }
             }
-        // los objetos ya colocados (de la plantilla) que caigan en el pasillo, fuera
+            if (final) this.markDirty(x, z);
+          }
+        // los objetos (de la plantilla, o ya colocados) que caigan en el pasillo, fuera
         const wx0 = (this.ox + x0) * S, wx1 = (this.ox + x1) * S, wz0 = (this.oz + z0) * S, wz1 = (this.oz + z1) * S;
         this.pending = this.pending.filter((q) => !(q.x > wx0 - 0.3 && q.x < wx1 + 0.3 && q.z > wz0 - 0.3 && q.z < wz1 + 0.3));
+        if (final) {
+          const PV = VX.PV;
+          this.props = this.props.filter((p) => {
+            if (p.dead || p.oy > 2.6) return true;   // lo colgado del techo no estorba
+            const px0 = p.ox, px1 = p.ox + p.w * PV, pz0 = p.oz, pz1 = p.oz + p.d * PV;
+            if (px1 <= wx0 || px0 >= wx1 || pz1 <= wz0 || pz0 >= wz1) return true;
+            for (const n of p.cells) if (this.grid[n] === BL.PROP) this.grid[n] = 0;
+            return false;
+          });
+          this.propsDirty = true;
+          // trampas (púas, ácido…) que pisen el pasillo, fuera
+          const ux0 = x0 / 2, ux1 = x1 / 2, uz0 = z0 / 2, uz1 = z1 / 2;
+          this.spikes = this.spikes.filter((sp) => sp.ux1 + 1 <= ux0 || sp.ux0 >= ux1 || sp.uz1 + 1 <= uz0 || sp.uz0 >= uz1);
+        }
       }
       this.walk = null;
     }
@@ -123,6 +149,7 @@
       if (this.template.relief) this.template.relief(this);
       if (VX.BiomeDecor) VX.BiomeDecor.apply(this);   // pilastras, nichos, entibados, raíces… según el bioma
       if (VX.BiomeDecor && !this.gfog) this.gfog = VX.BiomeDecor.fogFor(this);   // niebla baja
+      if (VX.Heights) VX.Heights.add(this);   // (0.66) una pasarela, un balcón o una plataforma, si caben
       this.clearDoorways();
       if (this.ceilPlan) VX.Ceilings.fill(this);   // el techo, de bloques (y los pilares suben hasta él)
       const Z = VX.ZONES[this.zone || 0];
@@ -135,6 +162,7 @@
       this.placeTorches();
       VX.Dress.dress(this);
       if (VX.FloorDetail) VX.FloorDetail.scatter(this);   // detalle del suelo, de bloques
+      this.clearDoorways(true);   // (0.66) y otra vez al final: nada delante de las puertas
       for (const s in this.doors) this.setDoor(s, this.doors[s].closed);
     }
 
@@ -158,9 +186,13 @@
       this.grid[i] = t;
       this.hp[i] = t ? VX.Blocks.info[t].hp : 0;
       this.markDirty(x, z);
-      this.walk = null;
+      this.dirtyWalk();
       this.mapVersion++;
     }
+
+    // (0.65) el mapa de caminos se rehace entero (6-10 ms): en plena partida, como mucho cada 0,3 s
+    // (cuando los zombis echan abajo una pared se rompen decenas de bloques seguidos); al generar la sala, al momento
+    dirtyWalk() { if (this.navLive && this.walk) this.navDirty = true; else this.walk = null; }
 
     // ---- Ayudantes de diseño (unidades de 0,5 m) ----
     isReservedU(ux, uz) {
@@ -347,69 +379,19 @@
       }
     }
 
-    // Mapa de alturas (vóxeles sólidos contiguos desde el suelo) y mapa transitable
+    // Mapa transitable. (0.65) Lo construye la navegación por capas (VX.Nav): this.nav tiene todos los
+    // suelos de cada columna; this.hmap / this.walk siguen siendo el suelo de abajo, como antes.
     getWalk() {
-      if (this.walk) return this.walk;
-      const { W, D, H, grid } = this;
-      const hm = new Uint8Array(W * D);
-      const base = new Uint8Array(W * D);
-      for (let z = 0; z < D; z++)
-        for (let x = 0; x < W; x++) {
-          let h = 0;
-          while (h < H && grid[(h * D + z) * W + x]) h++;
-          hm[z * W + x] = h;
-          let ok = h <= H - 7 ? 1 : 0;
-          if (ok) for (let y = h; y < h + 6; y++) if (grid[(y * D + z) * W + x]) { ok = 0; break; }
-          base[z * W + x] = ok;
-        }
-      // los zombis evitan púas, ácido y lava al buscar camino
-      for (const sp of this.spikes) if (sp.kind !== 'water')
-        for (let z = sp.uz0 * 2; z < (sp.uz1 + 1) * 2; z++)
-          for (let x = sp.ux0 * 2; x < (sp.ux1 + 1) * 2; x++) base[z * W + x] = 0;
-      const w = new Uint8Array(W * D);
-      for (let z = 1; z < D - 1; z++)
-        for (let x = 1; x < W - 1; x++) {
-          const i = z * W + x;
-          if (!base[i]) continue;
-          const h = hm[i];
-          let ok = 1;
-          for (let dz = -1; dz <= 1 && ok; dz++)
-            for (let dx = -1; dx <= 1; dx++) {
-              const n = i + dz * W + dx;
-              if (!base[n] || Math.abs(hm[n] - h) > 2) { ok = 0; break; }
-            }
-          w[i] = ok;
-        }
-      // sólo vale lo que se alcanza andando desde el suelo de la sala: fuera los tejados de pilares y
-      // columnas que suben hasta el techo, lo alto de los muros, estanterías, vigas… (antes los
-      // zombis podían aparecer ahí arriba, donde el jugador no llega)
-      // y sólo la zona principal: el suelo conectado más grande. Los recintos cerrados (el interior
-      // del pozo, una jaula, un patio tapiado) tienen suelo a ras pero no se llega andando: ahí los
-      // zombis aparecían y se quedaban encerrados sin poder llegar a ti
-      const comp = new Int32Array(W * D).fill(-1), q = new Int32Array(W * D);
-      let best = -1, bestN = 0, id = 0;
-      for (let s0 = 0; s0 < W * D; s0++) {
-        if (!w[s0] || hm[s0] > 2 || comp[s0] >= 0) continue;
-        let qh = 0, qt = 0;
-        comp[s0] = id; q[qt++] = s0;
-        while (qh < qt) {
-          const c = q[qh++], cx = c % W, cz = (c / W) | 0;
-          for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-            const nx = cx + dx, nz = cz + dz;
-            if (nx < 0 || nz < 0 || nx >= W || nz >= D) continue;
-            const n = nz * W + nx;
-            if (comp[n] >= 0 || !w[n] || Math.abs(hm[n] - hm[c]) > 2) continue;
-            comp[n] = id; q[qt++] = n;
-          }
-        }
-        if (qt > bestN) { bestN = qt; best = id; }
-        id++;
+      if (this.walk) {
+        if (!this.navDirty) return this.walk;
+        const now = performance.now();
+        if (now - this.navT < 300) return this.walk;
       }
-      if (best >= 0) for (let i = 0; i < W * D; i++) if (comp[i] !== best) w[i] = 0;
-      this.hmap = hm;
-      this.walk = w;
-      return w;
+      this.nav = VX.Nav.build(this);
+      this.navDirty = false; this.navT = performance.now();
+      return this.walk;
     }
+    getNav() { if (!this.walk) this.getWalk(); return this.nav; }
 
     // Superficie transitable de la sala (m²)
     walkArea() {
@@ -421,8 +403,10 @@
     }
 
     // Altura del suelo (m) en una posición local de vóxel
-    groundL(x, z) {
+    // (0.65) con y (m): el suelo que hay bajo esa altura (pisos de arriba, entreplantas, bajo un puente…)
+    groundL(x, z, y) {
       if (x < 0 || z < 0 || x >= this.W || z >= this.D) return 0;
+      if (y !== undefined && !this.big) return VX.Nav.surface(this, x, z, y / S) * S;
       this.getWalk();
       return this.hmap[z * this.W + x] * S;
     }

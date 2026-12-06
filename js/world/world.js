@@ -71,15 +71,18 @@
       return out;
     }
 
-    groundAt(x, z) {
+    // Altura del suelo (m). (0.65) Con y: el suelo que hay bajo esa altura (para lo que está en un piso de arriba)
+    groundAt(x, z, y) {
       const gx = Math.floor(x / S), gz = Math.floor(z / S);
       const r = this.roomAtG(gx, gz);
       if (!r) return 0;
-      return r.groundL(gx - r.ox, gz - r.oz);
+      return r.groundL(gx - r.ox, gz - r.oz, y);
     }
 
     roomAtG(gx, gz) {
-      for (const r of this.rooms) if (r.containsG(gx, gz)) return r;
+      const l = this._lastRoom;   // casi siempre se pregunta por la misma sala
+      if (l && l.containsG(gx, gz) && this.rooms.includes(l)) return l;
+      for (const r of this.rooms) if (r.containsG(gx, gz)) return (this._lastRoom = r);
       return null;
     }
     roomAt(x, z) { return this.roomAtG(Math.floor(x / S), Math.floor(z / S)); }
@@ -393,64 +396,106 @@
     }
 
     // ---------- Campo de flujo (pathfinding de los enemigos) ----------
-    updateFlow(room, px, pz, dt, extra) {
+    // Mapa de caminos hacia el jugador (0.65: por capas, sigue escaleras entre pisos).
+    // Sólo se rehace si el jugador cambia de casilla o de piso, si cambia el mapa transitable o los
+    // destinos extra (señuelos, compañeros); como mucho cada 0,25 s. Reutiliza la memoria.
+    updateFlow(room, px, pz, dt, extra, py) {
       this.flowTimer -= dt;
       if (this.flowRoom === room && this.flowTimer > 0 && this.flow) return;
+      room.navLive = true;   // ya se juega en ella: los cambios del mapa se juntan (ver Room.dirtyWalk)
+      const nav = room.getNav(), W = room.W, D = room.D, N = nav.cs[W * D];
+      const sx = VX.M.clamp(Math.floor(px / S) - room.ox, 0, W - 1), sz = VX.M.clamp(Math.floor(pz / S) - room.oz, 0, D - 1);
+      const start = VX.Nav.at(nav, sz * W + sx, py === undefined ? undefined : py / S);
+      let ek = '';
+      if (extra) for (let i = 0; i + 1 < extra.length; i += 2) ek += (Math.floor(extra[i] / S)) + ',' + (Math.floor(extra[i + 1] / S)) + ';';
       this.flowTimer = 0.25;
-      this.flowRoom = room;
-      const W = room.W, D = room.D;
-      const walk = room.getWalk();
-      const dist = new Int16Array(W * D).fill(-1);
-      let sx = Math.floor(px / S) - room.ox, sz = Math.floor(pz / S) - room.oz;
-      sx = VX.M.clamp(sx, 0, W - 1); sz = VX.M.clamp(sz, 0, D - 1);
-      const q = new Int32Array(W * D);
-      const hm = room.hmap;
+      if (this.flow && this.flowRoom === room && this.flowNav === nav && this.flowVer === nav.ver && this.flowStart === start && this.flowEK === ek) return;
+      this.flowRoom = room; this.flowNav = nav; this.flowVer = nav.ver; this.flowStart = start; this.flowEK = ek;
+      if (!this.flow || this.flow.length !== N) { this.flow = new Int16Array(N); this.flowQ = new Int32Array(N); }
+      const dist = this.flow, q = this.flowQ, cs = nav.cs, hh = nav.h, w = nav.w, col = nav.col, ST = VX.Nav.STEP, WD = W * D;
+      dist.fill(-1);
       let qh = 0, qt = 0;
-      dist[sz * W + sx] = 0; q[qt++] = sz * W + sx;
+      dist[start] = 0; q[qt++] = start;
+      // de pie sobre algo que no es suelo transitable (una caja, una mesa, lo alto de un pilar): también
+      // valen los suelos de alrededor que quedan por debajo, para que vengan hasta el pie
+      // (0.66.2) primero los de tu mismo piso (junto a una barandilla, tu casilla no cuenta como transitable);
+      // sólo si no hay ninguno, los de debajo (si no, con el jugador arriba se quedaban todos abajo)
+      if (!w[start]) {
+        const c0 = col[start], x0 = c0 % W, z0 = (c0 - x0) / W, h0 = hh[start];
+        for (let pass = 0; pass < 2 && qt <= 1; pass++) {
+          const R = pass ? 4 : 6;
+          for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
+            const x = x0 + dx, z = z0 + dz;
+            if (x < 0 || z < 0 || x >= W || z >= D) continue;
+            const c = z * W + x;
+            for (let j = cs[c]; j < cs[c + 1]; j++) {
+              if (!w[j] || dist[j] >= 0) continue;
+              const dh = hh[j] - h0;
+              if (pass ? (dh <= ST && dh >= -16) : (dh <= ST && dh >= -ST * 2)) { dist[j] = Math.max(Math.abs(dx), Math.abs(dz)); q[qt++] = j; }
+            }
+          }
+        }
+      }
       // cooperativo: varios jugadores = varios destinos (cada zombi va al más cercano)
       if (extra) for (let i = 0; i + 1 < extra.length; i += 2) {
         const ex = VX.M.clamp(Math.floor(extra[i] / S) - room.ox, 0, W - 1), ez = VX.M.clamp(Math.floor(extra[i + 1] / S) - room.oz, 0, D - 1);
-        const c = ez * W + ex;
-        if (dist[c] < 0) { dist[c] = 0; q[qt++] = c; }
+        const k = cs[ez * W + ex];
+        if (dist[k] < 0) { dist[k] = 0; q[qt++] = k; }
       }
-      const visit = (c, n, nd) => {
-        if (walk[n] && dist[n] < 0 && Math.abs(hm[n] - hm[c]) <= 2) { dist[n] = nd; q[qt++] = n; }
-      };
       while (qh < qt) {
-        const c = q[qh++];
-        const cx = c % W, cz = (c - cx) / W;
-        const nd = dist[c] + 1;
-        if (cx > 0) visit(c, c - 1, nd);
-        if (cx < W - 1) visit(c, c + 1, nd);
-        if (cz > 0) visit(c, c - W, nd);
-        if (cz < D - 1) visit(c, c + W, nd);
+        const a = q[qh++], c = col[a], cx = c % W, h = hh[a], nd = dist[a] + 1;
+        for (let d = 0; d < 4; d++) {
+          const n = d === 0 ? (cx < W - 1 ? c + 1 : -1) : d === 1 ? (cx > 0 ? c - 1 : -1) : d === 2 ? (c + W < WD ? c + W : -1) : (c >= W ? c - W : -1);
+          if (n < 0) continue;
+          for (let j = cs[n], e = cs[n + 1]; j < e; j++) {
+            if (dist[j] >= 0 || !w[j]) continue;
+            const dh = hh[j] - h;
+            if (dh <= ST && dh >= -ST) { dist[j] = nd; q[qt++] = j; }
+          }
+        }
       }
-      this.flow = dist;
     }
 
-    // Dirección hacia el jugador según el campo de flujo
-    flowDir(x, z, out) {
-      const room = this.flowRoom, dist = this.flow;
-      out[0] = 0; out[1] = 0;
-      if (!room || !dist) return false;
-      const W = room.W, D = room.D;
-      const cx = Math.floor(x / S) - room.ox, cz = Math.floor(z / S) - room.oz;
-      if (cx < 0 || cz < 0 || cx >= W || cz >= D) return false;
-      const cur = dist[cz * W + cx];
-      let best = cur < 0 ? 32767 : cur, bx = 0, bz = 0;
-      const walk = room.getWalk();
+    // nodo de la sala del mapa de caminos en (x, z) a la altura y (m) — o -1
+    flowNode(x, z, y) {
+      const room = this.flowRoom;
+      if (!room || !this.flow) return -1;
+      const W = room.W, D = room.D, cx = Math.floor(x / S) - room.ox, cz = Math.floor(z / S) - room.oz;
+      if (cx < 0 || cz < 0 || cx >= W || cz >= D) return -1;
+      return VX.Nav.at(this.flowNav, cz * W + cx, y === undefined ? undefined : y / S);
+    }
+
+    // Paso hacia la casilla vecina con menos distancia desde el nodo k. Devuelve el nodo vecino o -1
+    flowStep(k) {
+      const room = this.flowRoom, nav = this.flowNav, dist = this.flow, Nv = VX.Nav;
+      const W = room.W, D = room.D, c = nav.col[k], cx = c % W, cz = (c - cx) / W, h = nav.h[k];
+      const cur = dist[k];
+      let best = cur < 0 ? 32767 : cur, bn = -1;
       for (let oz = -1; oz <= 1; oz++)
         for (let ox = -1; ox <= 1; ox++) {
           if (!ox && !oz) continue;
           const nx = cx + ox, nz = cz + oz;
           if (nx < 0 || nz < 0 || nx >= W || nz >= D) continue;
-          if (ox && oz && (!walk[cz * W + nx] || !walk[nz * W + cx])) continue;
-          const d = dist[nz * W + nx];
-          if (d >= 0 && d < best) { best = d; bx = ox; bz = oz; }
+          const j = Nv.near(nav, nz * W + nx, h, true);
+          if (j < 0) continue;
+          // en diagonal, las dos casillas de al lado tienen que ser transitables a esa altura
+          if (ox && oz && (Nv.near(nav, cz * W + nx, h, true) < 0 || Nv.near(nav, nz * W + cx, h, true) < 0)) continue;
+          const d = dist[j];
+          if (d >= 0 && d < best) { best = d; bn = j; }
         }
-      if (!bx && !bz) return false;
+      return bn;
+    }
+
+    // Dirección hacia el jugador según el campo de flujo
+    flowDir(x, z, out, y) {
+      out[0] = 0; out[1] = 0;
+      const k = this.flowNode(x, z, y);
+      if (k < 0) return false;
+      const j = this.flowStep(k);
+      if (j < 0) return false;
+      const room = this.flowRoom, c = this.flowNav.col[j], W = room.W;
       // apuntar al centro de la celda vecina
-      const tx = (room.ox + cx + bx + 0.5) * S, tz = (room.oz + cz + bz + 0.5) * S;
+      const tx = (room.ox + c % W + 0.5) * S, tz = (room.oz + Math.floor(c / W) + 0.5) * S;
       const dx = tx - x, dz = tz - z, l = Math.hypot(dx, dz) || 1;
       out[0] = dx / l; out[1] = dz / l;
       return true;
@@ -478,61 +523,76 @@
       }
     }
 
-    straightWalk(x0, z0, x1, z1) {
+    // ¿Se puede ir andando en línea recta? (0.65) Siguiendo el piso: empieza a la altura y0 y, si se da y1,
+    // tiene que acabar a esa altura (si no, un zombi de abajo «vería» camino recto hasta el jugador de arriba)
+    straightWalk(x0, z0, x1, z1, y0, y1) {
       const room = this.flowRoom;
       if (!room) return false;
-      const walk = room.getWalk(), hm = room.hmap, W = room.W, D = room.D;
+      const nav = room.getNav(), Nv = VX.Nav, W = room.W, D = room.D;
       const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz);
       const n = Math.max(1, Math.ceil(len / (S * 0.5)));
-      let prev = -1;
+      let prev = -1, h = -1;
       for (let i = 0; i <= n; i++) {
         const t = i / n;
         const cx = Math.floor((x0 + dx * t) / S) - room.ox, cz = Math.floor((z0 + dz * t) / S) - room.oz;
         if (cx < 0 || cz < 0 || cx >= W || cz >= D) return false;
         const c = cz * W + cx;
         if (c === prev) continue;
-        if (i > 0 && i < n && !walk[c]) return false;
-        if (prev >= 0 && Math.abs(hm[c] - hm[prev]) > 2) return false;
+        let k;
+        if (prev < 0) { k = Nv.at(nav, c, y0 === undefined ? undefined : y0 / S); }
+        else {
+          k = Nv.near(nav, c, h, i < n);
+          if (k < 0) return false;
+        }
+        h = nav.h[k];
         prev = c;
       }
+      if (y1 !== undefined && Math.abs(h * S - y1) > 0.7) return false;
       return true;
     }
 
     // Dirección suavizada hacia el jugador: sigue el campo de flujo varias celdas por delante y
     // apunta a la más lejana que se ve en línea recta (camino "estirado", sin zigzag de rejilla).
-    pathDir(x, z, out) {
-      const room = this.flowRoom, dist = this.flow;
+    pathDir(x, z, out, y) {
       out[0] = 0; out[1] = 0;
-      if (!room || !dist) return false;
-      const W = room.W, D = room.D, walk = room.getWalk();
-      let cx = Math.floor(x / S) - room.ox, cz = Math.floor(z / S) - room.oz;
-      if (cx < 1 || cz < 1 || cx >= W - 1 || cz >= D - 1) return false;
-      if (dist[cz * W + cx] < 0) return this.flowDir(x, z, out);
-      let px = cx, pz = cz, tx = 0, tz = 0, found = false;
+      const k0 = this.flowNode(x, z, y);
+      if (k0 < 0) return false;
+      const room = this.flowRoom, dist = this.flow, nav = this.flowNav, W = room.W;
+      if (dist[k0] < 0) return this.flowDir(x, z, out, y);
+      let k = k0, tx = 0, tz = 0, found = false;
       for (let step = 0; step < 14; step++) {
-        const cur = dist[pz * W + px];
-        if (cur <= 0) break;
-        let best = cur, bx = 0, bz = 0;
-        for (let oz = -1; oz <= 1; oz++)
-          for (let ox = -1; ox <= 1; ox++) {
-            if (!ox && !oz) continue;
-            const nx = px + ox, nz = pz + oz;
-            if (nx < 0 || nz < 0 || nx >= W || nz >= D) continue;
-            if (ox && oz && (!walk[pz * W + nx] || !walk[nz * W + px])) continue;
-            const d = dist[nz * W + nx];
-            if (d >= 0 && d < best) { best = d; bx = ox; bz = oz; }
-          }
-        if (!bx && !bz) break;
-        px += bx; pz += bz;
-        const wx = (room.ox + px + 0.5) * S, wz = (room.oz + pz + 0.5) * S;
-        if (step < 2 || this.straightWalk(x, z, wx, wz)) { tx = wx; tz = wz; found = true; }
+        if (dist[k] <= 0) break;
+        const j = this.flowStep(k);
+        if (j < 0) break;
+        k = j;
+        const c = nav.col[k];
+        const wx = (room.ox + c % W + 0.5) * S, wz = (room.oz + Math.floor(c / W) + 0.5) * S;
+        if (step < 2 || this.straightWalk(x, z, wx, wz, y, nav.h[k] * S)) { tx = wx; tz = wz; found = true; }
         else break;
       }
-      if (!found) return this.flowDir(x, z, out);
+      if (!found) return this.flowDir(x, z, out, y);
       const dx = tx - x, dz = tz - z, l = Math.hypot(dx, dz);
-      if (l < 1e-4) return this.flowDir(x, z, out);
+      if (l < 1e-4) return this.flowDir(x, z, out, y);
       out[0] = dx / l; out[1] = dz / l;
       return true;
+    }
+
+    // ¿Hay camino desde (x, z, y) hasta el jugador? (distancia en casillas, -1 si no)
+    // -1: no hay camino; -2: fuera de la sala del mapa de caminos (no se sabe)
+    pathLen(x, z, y) {
+      const k = this.flowNode(x, z, y);
+      if (k < 0) return -2;
+      if (this.flow[k] >= 0) return this.flow[k];
+      // pegado a una pared o a un borde (su casilla no es transitable): mira las de alrededor a su altura
+      const room = this.flowRoom, nav = this.flowNav, W = room.W, D = room.D, c0 = nav.col[k], x0 = c0 % W, z0 = (c0 - x0) / W, h = nav.h[k];
+      let best = -1;
+      for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
+        const x = x0 + dx, z = z0 + dz;
+        if (x < 0 || z < 0 || x >= W || z >= D) continue;
+        const j = VX.Nav.near(nav, z * W + x, h, true);
+        if (j >= 0 && this.flow[j] >= 0 && (best < 0 || this.flow[j] < best)) best = this.flow[j];
+      }
+      return best;
     }
 
     // Reconstruye mallas: la sala del jugador entera, las demás poco a poco

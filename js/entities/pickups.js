@@ -259,7 +259,7 @@
           if (!game.world.isSolidAt(nx, g.y, g.z)) g.x = nx; else g.vx *= -0.4;
           if (!game.world.isSolidAt(g.x, g.y, nz)) g.z = nz; else g.vz *= -0.4;
           g.y += g.vy * dt;
-          const gr = game.world.groundAt(g.x, g.z) + (g.heal || g.ammo ? 0.05 : 0.015);
+          const gr = game.world.groundAt(g.x, g.z, g.y + 0.3) + (g.heal || g.ammo ? 0.05 : 0.015);
           if (g.y <= gr) {
             // cae al suelo (si quedó dentro de algo, sube a su superficie) y se queda quieta
             g.y = gr;
@@ -291,7 +291,7 @@
         it.t += dt;
         if (it.fall) {   // llave que cae (de un zombi o de una vasija rota)
           it.vy = (it.vy || 0) - 14 * dt; it.y += it.vy * dt;
-          const gnd = game.world.groundAt(it.x, it.z);
+          const gnd = game.world.groundAt(it.x, it.z, it.y + 0.3);
           if (it.y <= gnd) { it.y = gnd; if (it.vy < -3) { it.vy *= -0.3; } else { it.fall = false; it.vy = 0; } }
         }
         // (0.59) un arma que ya llevas no se ofrece: se cambia por otra que no tengas (o se esconde)
@@ -647,7 +647,7 @@
       if (it.candies && it.candies.length) {
         for (const c of it.candies) {
           c.t += dt; c.vy -= 12 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt;
-          const g = game.world.groundAt(c.x, c.z);
+          const g = game.world.groundAt(c.x, c.z, c.y + 0.3);
           if (c.y < g + 0.05) { c.y = g + 0.05; if (c.b < 2) { c.vy = Math.abs(c.vy) * 0.45; c.vx *= 0.6; c.vz *= 0.6; c.b++; VX.Audio._tone && VX.Audio._tone(1300, 0.04, 'sine', 0.04, 900); } else { c.vy = 0; c.vx *= 0.8; c.vz *= 0.8; } }
           if (c.t > 1.35 && !c.done) { c.done = true; this.candyPrize(c, game); }
         }
@@ -820,7 +820,7 @@
         if (it.mimic) {
           // ¡era un mímico!
           VX.Audio.roar(); game.shake(0.5);
-          const z = new VX.Zombie('mimic', it.x, it.z, game.floor, { y: game.world.groundAt(it.x, it.z) });
+          const z = new VX.Zombie('mimic', it.x, it.z, game.floor, { y: game.world.groundAt(it.x, it.z, it.y + 0.3) });
           z.spawnT = 0; game.enemies.push(z);
           const r = game.currentRoom; r.cleared = false; r.pendingWaves = 0;
           game.hud.banner('¡ERA UN MÍMICO!', 'Mátalo y escupirá su tesoro', 2.5);

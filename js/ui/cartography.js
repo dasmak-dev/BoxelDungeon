@@ -156,7 +156,7 @@
   // bloques de una sala (cada bloque = k×k vóxeles), con la altura y el color de cada uno
   function roomBlocks(r) {
     if (r._carto && r._carto.ver === r.mapVersion) return r._carto;
-    const walk = r.getWalk(), hm = r.hmap, W = r.W, D = r.D;
+    const walk = r.getWalk(), hm = r.hmap, W = r.W, D = r.D, nav = r.getNav ? r.getNav() : null;
     const k = Math.max(4, Math.ceil(Math.max(W, D) / 16));
     const bw = Math.ceil(W / k), bd = Math.ceil(D / k);
     const HC = { lava: [0.85, 0.36, 0.12], acid: [0.36, 0.78, 0.3], water: [0.18, 0.36, 0.5], void: [0.55, 0.25, 0.88], spores: [0.55, 0.25, 0.88], spikes: [0.55, 0.55, 0.55] };
@@ -182,7 +182,16 @@
       else if (edge) { h = 1.7; kind = 'wall'; }
       else { h = Math.min(2.4, 0.5 + hmax / k * 0.6); kind = 'block'; }
       const hk = hz[bz * bw + bx];
-      blocks.push({ x: bx * k, z: bz * k, h, kind, hz: hk && kind === 'floor' ? HC[hzk[hk - 1]] : null });
+      blocks.push({ x: bx * k, z: bz * k, h, b: 0, kind, hz: hk && kind === 'floor' ? HC[hzk[hk - 1]] : null });
+      // (0.66) pisos de arriba: galerías, puentes, plantas altas (suelos transitables por encima del de abajo)
+      if (nav && nav.multi) {
+        let un = 0, us = 0;
+        for (let z = bz * k; z < Math.min(D, bz * k + k); z++) for (let x = bx * k; x < Math.min(W, bx * k + k); x++) {
+          const c = z * W + x, g = nav.h[nav.cs[c]];
+          for (let j = nav.cs[c] + 1; j < nav.cs[c + 1]; j++) if (nav.w[j] && nav.h[j] >= g + 8) { un++; us += nav.h[j]; break; }
+        }
+        if (un / n > 0.3) { const top = 0.35 + us / un / k; blocks.push({ x: bx * k, z: bz * k, h: top, b: top - 0.3, kind: 'upper', hz: null }); }
+      }
     }
     r._carto = { ver: r.mapVersion, k, blocks };
     return r._carto;
@@ -253,16 +262,16 @@
       for (const bl of B.blocks) {
         const wx = r.ox + bl.x, wz = r.oz + bl.z;
         const [a, b] = toAB(wx + k / 2, wz + k / 2);
-        let c = bl.kind === 'floor' ? base : bl.kind === 'pit' ? [0.06, 0.05, 0.06] : bl.kind === 'wall' ? mix(base, [0.2, 0.18, 0.17], 0.45) : mix(base, [0.75, 0.7, 0.62], 0.25);
+        let c = bl.kind === 'floor' ? base : bl.kind === 'upper' ? mix(base, [0.78, 0.6, 0.38], 0.45) : bl.kind === 'pit' ? [0.06, 0.05, 0.06] : bl.kind === 'wall' ? mix(base, [0.2, 0.18, 0.17], 0.45) : mix(base, [0.75, 0.7, 0.62], 0.25);
         if (bl.hz && known) c = bl.hz;
-        quads.push({ d: a + b, wx, wz, k, h: bl.h * k * 0.9, c, f: known ? 1 : 0.5, cur: e.cur });
+        quads.push({ d: a + b + (bl.kind === 'upper' ? 0.01 : 0), wx, wz, k, h: bl.h * k * 0.9, b0: (bl.b || 0) * k * 0.9, c, f: known ? 1 : 0.5, cur: e.cur });
       }
     }
     quads.sort((p, q) => p.d - q.d);
     for (const q of quads) {
-      const { wx, wz, k, h } = q;
-      // las cuatro esquinas, en el orden de la pantalla
-      const cs = [[wx, wz], [wx + k, wz], [wx + k, wz + k], [wx, wz + k]].map(([x, z]) => ({ t: P(x, z, h), g: P(x, z, 0) }));
+      const { wx, wz, k, h, b0 } = q;
+      // las cuatro esquinas, en el orden de la pantalla (b0: base de los pisos de arriba, que flotan)
+      const cs = [[wx, wz], [wx + k, wz], [wx + k, wz + k], [wx, wz + k]].map(([x, z]) => ({ t: P(x, z, h), g: P(x, z, b0) }));
       cs.sort((m, n) => m.g[1] - n.g[1]);
       const top = cs[0], bot = cs[3], L = cs[1].g[0] < cs[2].g[0] ? cs[1] : cs[2], Rr = L === cs[1] ? cs[2] : cs[1];
       const f = q.f;
@@ -282,14 +291,15 @@
       drawIcon(ctx, g.type, p[0], p[1], 26, shade(c, 1));
     }
     // figuritas e iconos
-    const pawn = (wx, wz, col, s = 1) => { const p = P(wx, wz, 0.5); ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(p[0], p[1], 5 * s, 2.5 * s, 0, 0, 7); ctx.fill(); ctx.fillStyle = col; ctx.fillRect(p[0] - 2.5 * s, p[1] - 9 * s, 5 * s, 8 * s); ctx.beginPath(); ctx.arc(p[0], p[1] - 11 * s, 3.2 * s, 0, 7); ctx.fill(); };
+    const kc = roomBlocks(cur).k, hOf = (y) => (y > 0.6 ? (y / S) * 0.9 + 0.315 * kc : 0.5);   // (0.66) a la altura de su piso
+    const pawn = (wx, wz, col, s = 1, y = 0) => { const p = P(wx, wz, hOf(y)); ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(p[0], p[1], 5 * s, 2.5 * s, 0, 0, 7); ctx.fill(); ctx.fillStyle = col; ctx.fillRect(p[0] - 2.5 * s, p[1] - 9 * s, 5 * s, 8 * s); ctx.beginPath(); ctx.arc(p[0], p[1] - 11 * s, 3.2 * s, 0, 7); ctx.fill(); };
     // sala actual: objetos, enemigos y tú
     for (const it of game.pickups.items) if (!it.taken && cur.contains(it.x, it.z) && it.kind !== 'lockdoor') { const p = P(it.x / S, it.z / S, 3); ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.moveTo(p[0], p[1] - 4); ctx.lineTo(p[0] + 4, p[1]); ctx.lineTo(p[0], p[1] + 4); ctx.lineTo(p[0] - 4, p[1]); ctx.fill(); }
-    for (const e of game.enemies) if (!e.dead) pawn(e.x / S, e.z / S, e.elite || e.champion ? '#ffb02a' : '#ff4a3a', e.isBoss ? 1.8 : e.champion ? 1.3 : 0.85);
+    for (const e of game.enemies) if (!e.dead) pawn(e.x / S, e.z / S, e.elite || e.champion ? '#ffb02a' : '#ff4a3a', e.isBoss ? 1.8 : e.champion ? 1.3 : 0.85, e.y);
     const Pl = game.player;
-    pawn(Pl.x / S, Pl.z / S, '#f2ead8', 1.15);
-    { const p = P(Pl.x / S, Pl.z / S, 0.5), q = P(Pl.x / S + Math.sin(Pl.yaw) * 12, Pl.z / S + Math.cos(Pl.yaw) * 12, 0.5); ctx.strokeStyle = '#f2ead8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(...p); ctx.lineTo(...q); ctx.stroke(); }
-    { const p = P(Pl.x / S, Pl.z / S, 0); ctx.font = 'bold 11px monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#f2ead8'; ctx.fillText('TÚ', p[0], p[1] - 26); }
+    pawn(Pl.x / S, Pl.z / S, '#f2ead8', 1.15, Pl.y);
+    { const ph = hOf(Pl.y), p = P(Pl.x / S, Pl.z / S, ph), q = P(Pl.x / S + Math.sin(Pl.yaw) * 12, Pl.z / S + Math.cos(Pl.yaw) * 12, ph); ctx.strokeStyle = '#f2ead8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(...p); ctx.lineTo(...q); ctx.stroke(); }
+    { const p = P(Pl.x / S, Pl.z / S, hOf(Pl.y) - 0.5); ctx.font = 'bold 11px monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#f2ead8'; ctx.fillText('TÚ', p[0], p[1] - 26); }
     // grietas secretas (con el mapa, también las de las vecinas)
     for (const e of list) { const r = e.r; if (r.secret && (r.secret.found || rev)) { const p = P(r.secret.x / S, r.secret.z / S, 8); drawIcon(ctx, 'secret', p[0], p[1], 18, '#c79bff'); } }
     // icono de cada vecina con su previsión
@@ -338,10 +348,10 @@
       for (const bl of B.blocks) {
         if (bl.kind === 'pit') continue;
         const lx = (e.r.ox + bl.x + k / 2 - cx) * sc, lz = (e.r.oz + bl.z + k / 2 - cz) * sc;
-        const h = bl.h * s * 0.7;
-        M.qRot(q, lx, h / 2, lz, tmp);
+        const b0 = (bl.b || 0) * s * 0.7, h = bl.h * s * 0.7 - b0;
+        M.qRot(q, lx, b0 + h / 2, lz, tmp);
         const scan = 0.6 + 0.4 * Math.sin(t * 3 - (lx + lz) * 6);
-        const c = e.c, br = (bl.kind === 'floor' ? 0.55 : 0.95) * flick * scan;
+        const c = e.c, br = (bl.kind === 'floor' ? 0.55 : bl.kind === 'upper' ? 0.8 : 0.95) * flick * scan;
         batch.rbox(f.x + tmp[0], by + tmp[1], f.z + tmp[2], s * 0.9, Math.max(0.01, h), s * 0.9, q, c[0] * br, c[1] * br, c[2] * br, 0.9);
       }
     }

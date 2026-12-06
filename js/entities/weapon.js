@@ -226,18 +226,86 @@
     katanaFx(game, ox, oy, oz, ray, sl) {
       for (let i = 0; i < 10; i++) { const t = (i - 4.5) * 0.09; game.particles.spawn(ox + ray.dx * 1.4 + sl[0] * t, oy + ray.dy * 1.4 + sl[1] * t, oz + ray.dz * 1.4 + sl[2] * t, ray.dx, 0, ray.dz, 0.9, 0.95, 1, 0.02, 0.15, 1, 1); }
     }
+    // (0.66.2) «Corte del viento»: una media luna de aire que sale del tajo con su misma inclinación, vuela
+    // ~10 m abriéndose y apagándose, corta a todo lo que atraviesa (hasta 5) y revienta contra las paredes
     katanaWave(game) {
       const P = game.player, st = this.stats();
-      const ox = P.eyeX(), oy = P.eyeY() - 0.15, oz = P.eyeZ();
+      const ox = P.eyeX(), oy = P.eyeY() - 0.18, oz = P.eyeZ();
       const cp = Math.cos(P.pitch), dx = Math.sin(P.yaw) * cp, dy = Math.sin(P.pitch), dz = Math.cos(P.yaw) * cp;
-      const wh = game.world.raycast(ox, oy, oz, dx, dy, dz, 9), maxT = wh ? wh.t : 9;
-      const hits = [];
-      for (const e of game.enemies) { if (e.dead || (e.spawnT && e.spawnT > 0.5)) continue; const h = e.body.rayHit(ox, oy, oz, dx, dy, dz, maxT); if (h) hits.push({ e, h }); }
-      hits.sort((a, b) => a.h.t - b.h.t);
-      game.dmgSource = 'knife'; game.dmgWeapon = 'katana';
-      for (const x of hits.slice(0, 4)) x.e.hit(x.h, st.damage * 0.55, { ox, oy, oz, dx, dy, dz }, game, { slash: [-Math.cos(P.yaw), 0.15, Math.sin(P.yaw)], katana: true });
-      game.dmgSource = null;
-      this.tracers.push({ x0: ox + dx * 0.6, y0: oy, z0: oz + dz * 0.6, x1: ox + dx * maxT, y1: oy + dy * maxT, z1: oz + dz * maxT, life: 0.25, max: 0.25, w: 5, c: [0.85, 0.92, 1] });
+      const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw), T = this.swingType;
+      // eje de la media luna: el mismo del tajo (horizontal-diagonal, o vertical en los golpes de arriba)
+      let ax = -cy, ay = this.swingSide > 0 ? 0.45 : -0.45, az = sy;
+      if (T === 'overhead' || T === 'kdown') { ax *= 0.15; ay = 1; az *= 0.15; }
+      // que sea perpendicular a la dirección de vuelo
+      const dd = ax * dx + ay * dy + az * dz; ax -= dx * dd; ay -= dy * dd; az -= dz * dd;
+      const al = Math.hypot(ax, ay, az) || 1;
+      (this.waves || (this.waves = [])).push({ x: ox + dx * 0.7, y: oy + dy * 0.7, z: oz + dz * 0.7, dx, dy, dz, sx: ax / al, sy: ay / al, sz: az / al,
+        t: 0, life: 0.5, speed: 21, dmg: st.damage * 0.6, hit: new Set(), left: 5 });
+      VX.Audio.swish && VX.Audio.swish();
+    }
+    updateWaves(dt, game) {
+      if (!this.waves || !this.waves.length) return;
+      for (const w of this.waves) {
+        w.t += dt;
+        const step = w.speed * dt, half = 0.6 + 0.9 * Math.min(1, w.t / w.life);
+        // pared: revienta en chispas de aire
+        const wh = game.world.raycast(w.x, w.y, w.z, w.dx, w.dy, w.dz, step + 0.1);
+        const adv = wh ? wh.t : step;
+        // corta lo que atraviesa: tres rayos (centro y puntas de la media luna)
+        game.dmgSource = 'knife'; game.dmgWeapon = 'katana';
+        for (const e of game.enemies) {
+          if (e.dead || w.hit.has(e) || w.left <= 0 || (e.spawnT && e.spawnT > 0.5)) continue;
+          let h = null;
+          for (const k of [0, -0.75, 0.75]) {
+            const bx = w.x + w.sx * half * k - w.dx * k * k * 0.3, by = w.y + w.sy * half * k - w.dy * k * k * 0.3, bz = w.z + w.sz * half * k - w.dz * k * k * 0.3;
+            h = e.body.rayHit(bx, by, bz, w.dx, w.dy, w.dz, adv + 0.2);
+            if (h) break;
+          }
+          if (!h) continue;
+          w.hit.add(e); w.left--;
+          e.hit(h, w.dmg * (1 - (5 - w.left - 1) * 0.12), { ox: w.x, oy: w.y, oz: w.z, dx: w.dx, dy: w.dy, dz: w.dz }, game, { slash: [w.sx, w.sy, w.sz], katana: true, cut: [0.4, 1.4, 0.2] });
+          for (let i = 0; i < 6; i++) game.particles.spawn(h.x, h.y, h.z, w.dx * 3 + M.rand(-1.5, 1.5), M.rand(-0.5, 2), w.dz * 3 + M.rand(-1.5, 1.5), 0.8, 0.95, 1, 0.03, 0.25, 1, 1);
+        }
+        game.dmgSource = null;
+        w.x += w.dx * adv; w.y += w.dy * adv; w.z += w.dz * adv;
+        // estela: hilos de aire que se quedan atrás
+        for (let i = 0; i < 2; i++) {
+          const k = M.rand(-1, 1);
+          game.particles.spawn(w.x + w.sx * half * k, w.y + w.sy * half * k, w.z + w.sz * half * k, -w.dx * 2, 0.1, -w.dz * 2, 0.75, 0.92, 1, 0.018, 0.22, 1, 1);
+        }
+        if (wh) {
+          w.t = w.life;
+          for (let i = 0; i < 18; i++) { const k = M.rand(-1, 1); game.particles.spawn(w.x + w.sx * half * k, w.y + w.sy * half * k, w.z + w.sz * half * k, wh.nx * 3 + M.rand(-2, 2), M.rand(0, 2.5), wh.nz * 3 + M.rand(-2, 2), 0.8, 0.95, 1, 0.03, 0.35, 1, 1); }
+          game.world.damageSphere && game.world.damageSphere(wh.x - wh.nx * 0.1, wh.y, wh.z - wh.nz * 0.1, 0.35, 6, game);
+        }
+      }
+      this.waves = M.compact(this.waves, (w) => w.t < w.life);
+    }
+    renderWaves(batch) {
+      if (!this.waves || !this.waves.length) return;
+      for (const w of this.waves) {
+        const k = w.t / w.life, half = 0.6 + 0.9 * Math.min(1, k), fade = 1 - k * k;
+        // base: la media luna mira hacia donde vuela, con su eje a lo largo del tajo
+        let q = M.qFromDir(w.dx, w.dy, w.dz);
+        M.qRot(q, 1, 0, 0, tmp);
+        const cx = tmp[1] * w.sz - tmp[2] * w.sy, cyy = tmp[2] * w.sx - tmp[0] * w.sz, cz = tmp[0] * w.sy - tmp[1] * w.sx;
+        const roll = Math.atan2(cx * w.dx + cyy * w.dy + cz * w.dz, tmp[0] * w.sx + tmp[1] * w.sy + tmp[2] * w.sz);
+        q = M.qMul(q, M.qZ(roll));
+        // la media luna se curva hacia ti (en el plano que ves), gruesa en el centro y afilada en las puntas,
+        // con un reflejo más tenue detrás (sensación de velocidad)
+        const ux = w.dy * w.sz - w.dz * w.sy, uy = w.dz * w.sx - w.dx * w.sz, uz = w.dx * w.sy - w.dy * w.sx;   // perpendicular a la hoja y al vuelo
+        const N = 13, bulge = 0.32 * half;
+        for (const [back, br, sc] of [[0, 1, 1], [0.32, 0.45, 0.8]]) {
+          for (let i = 0; i < N; i++) {
+            const a = (i / (N - 1)) * 2 - 1, edge = 1 - a * a, off = bulge * edge;
+            const px = w.x + w.sx * half * a + ux * off - w.dx * back, py = w.y + w.sy * half * a + uy * off - w.dy * back, pz = w.z + w.sz * half * a + uz * off - w.dz * back;
+            const qi = M.qMul(q, M.qZ(Math.atan2(-2 * a * bulge, half)));
+            const seg = (2 * half) / (N - 1) * 1.2 * sc, th = (0.03 + 0.13 * edge) * fade * sc;
+            batch.rbox(px, py, pz, seg, th * 0.45, 0.06, qi, 0.95, 0.99, 1, br);                                    // filo brillante
+            batch.rbox(px - ux * th * 0.35, py - uy * th * 0.35, pz - uz * th * 0.35, seg, th, 0.12, qi, 0.5, 0.82, 1, 0.6 * fade * br);   // aire alrededor
+          }
+        }
+      }
     }
 
     select(i) {
@@ -341,6 +409,7 @@
           I.wasPressed('Digit1') || I.wasPressed('Digit2') || I.wasPressed('Digit3')) this.inspectT = 0;
       for (const t of this.tracers) t.life -= dt;
       this.tracers = VX.M.compact(this.tracers, (t) => t.life > 0);
+      this.updateWaves(dt, game);
       this.updateShotsV(dt, game);
       for (const e of this.explosions) e.t -= dt;
       this.explosions = VX.M.compact(this.explosions, (e) => e.t > 0);
@@ -1218,6 +1287,7 @@
 
     renderTracers(batch) {
       if (this.shotsV.length) this.renderShotsV(batch, (VX.game && VX.game.time) || 0);
+      this.renderWaves(batch);
       for (const t of this.tracers) {
         const dx = t.x1 - t.x0, dy = t.y1 - t.y0, dz = t.z1 - t.z0;
         const len = Math.hypot(dx, dy, dz);

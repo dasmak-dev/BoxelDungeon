@@ -2,7 +2,7 @@
 // Al instalarse descarga TODO el juego (0.52), así funciona sin internet desde el primer momento.
 // Al jugar con conexión, primero intenta la red (así siempre tienes la última versión) y guarda la
 // copia; sin conexión, usa la copia guardada.
-const CACHE = 'boxel-cache-v37';
+const CACHE = 'boxel-cache-v41';
 const ASSETS = [
 "./",
 "./index.html",
@@ -77,6 +77,8 @@ const ASSETS = [
 "./js/world/coliseum.js",
 "./js/world/dress.js",
 "./js/world/floorDetail.js",
+"./js/world/nav.js",
+"./js/world/heights.js",
 "./js/world/props.js",
 "./js/world/room.js",
 "./js/world/roomPool.js",

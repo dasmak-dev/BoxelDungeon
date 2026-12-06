@@ -3,6 +3,62 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [versionado semántico](https://semver.org/lang/es/).
 La versión actual también se ve en la esquina de la pantalla de título (`VX.VERSION` en `js/core/namespace.js`).
 
+## [0.66.2] — 2026-12-06
+
+- Los zombis suben de verdad a los pisos de arriba:
+  - Arreglo: si estabas junto a una barandilla, tu casilla no contaba como transitable y el mapa de caminos tomaba como destino el suelo de abajo. Por eso se quedaban debajo de ti. Ahora busca primero los suelos de tu mismo piso.
+  - Ya no se tiran por el borde de la escalera cuando vas por encima de ellos (antes subían, cortaban hacia ti y se caían). Si estás más abajo, sí saltan.
+  - Entre pisos van siempre por la ruta y por el centro de la escalera; sólo van en línea recta si estáis a la misma altura.
+  - Arreglo: ya no trepan por los postes de una pasarela y se meten dentro de la losa. Nunca trepan con algo encima, y en la mazmorra sólo trepan si no hay escalera (o queda muy lejos).
+  - Las escaleras de las pasarelas, balcones y plataformas son más anchas: 2 m, antes 1,5.
+- «Corte del viento» de la katana rehecho:
+  - Ahora es una media luna de aire que sale con la inclinación del tajo y vuela unos 10 m, abriéndose y apagándose. Es brillante en el filo y lleva un reflejo detrás y una estela.
+  - Corta a todo lo que atraviesa (hasta 5, cada uno algo menos) y revienta en chispas contra las paredes.
+- Katana más gruesa: hoja de 5 vóxeles de alto con lomo y nervio de 3 de grueso, más larga y curva, con tsuba, habaki y empuñadura más grandes.
+
+## [0.66.1] — 2026-11-25
+
+- Alturas de las salas de siempre, con más sentido y menos ruido:
+  - Las salas que llevan pasarela, balcón o plataforma se generan 1,5 m más altas: más aire por encima.
+  - Salen en la mitad de las salas que pueden llevarlas (antes, casi siempre) y nunca en salas ya llenas (columnas, pilares…).
+  - La pasarela cruza siempre un lago: agua, ácido, esporas o vacío según el bioma, y lava en la Forja. Los postes quedan dentro y las escaleras, fuera.
+  - Los balcones y plataformas guardan un alijo arriba: oro o, a veces, un cofre misterioso (que puede ser un mímico).
+- Las monedas, llaves y caramelos caen en el piso en el que están (antes podían atravesar una losa).
+
+## [0.66.0] — 2026-11-25
+
+- Enemigo nuevo: el **Reptante** (mazmorra desde el piso 6 y Horda desde la oleada 5).
+  - Busca la pared o columna más cercana a ti, trepa y se mueve por ella siguiéndote, a un par de metros por encima.
+  - Desde ahí te salta encima o te escupe ácido. Tras el salto se queda un momento en el suelo y vuelve a la pared.
+  - Si le das fuerte mientras está colgado, se cae aturdido.
+  - Ronda especial de la Horda «Por las paredes». Ya está en el bestiario.
+- Mapa (Tab/M): dibuja los pisos de arriba (galerías, puentes, balcones) flotando sobre la planta baja. Tú y los enemigos salís a la altura de vuestro piso.
+- Alturas en las salas de siempre: a la mayoría se le añade, si cabe, algo por encima del suelo.
+  - Una pasarela sobre postes de lado a lado, un balcón contra una pared o una plataforma de vigía.
+  - Con escaleras, barandillas, un brasero arriba y el material de cada bioma: piedra en la Cripta, ladrillo y hierro en las Cloacas, madera en Minas y Jardín, hierro en la Forja, piedra y cristal en el Vacío.
+  - Debajo se sigue pasando (2,5 m libres) y los zombis suben por las escaleras.
+  - Sólo se coloca en huecos libres y lejos de las puertas.
+- Arreglo: a veces una estructura u objeto tapaba la entrada o la salida de una sala.
+  - Ahora el pasillo de delante de cada puerta se despeja otra vez al final de la generación, más ancho (5 m) y más hondo (5 m), y también se quitan objetos y trampas.
+  - Lo que pasa por encima de la puerta sin tocar el suelo (una galería, un puente) se respeta.
+
+## [0.65.0] — 2026-11-25
+
+- Pisos de verdad en la mazmorra: navegación por capas.
+  - Cada casilla puede tener varios suelos (planta baja, galería, piso de arriba, bajo un puente o una pasarela con postes). El mapa de caminos de los zombis los une por escaleras y rampas.
+  - Si estás en otro piso, los zombis ya no se quedan debajo mirando: van por la escalera.
+  - Si no hay camino, trepan hasta 3 m con animación nueva (mano sobre mano y se impulsan sobre el borde).
+  - Si no pueden trepar, echan abajo a golpes lo que les corta el paso: tablones, puertas atrancadas, muros de ladrillo o madera. Lo indestructible aguanta.
+  - Los zombis, los restos, los casquillos, el fuego, las granadas y las llaves caen en el piso en el que están, no en la planta de abajo.
+- Salas nuevas de dos plantas:
+  - «Gran biblioteca» (Cripta, Cloacas, Vacío): galería de madera a 3,5 m alrededor de un patio, dos escaleras, un puente y estanterías llenas de libros abajo y arriba.
+  - «Casa abandonada» (Cripta, Cloacas, Minas, Jardín): casa de dos plantas en medio de la sala, con puerta abierta y otra atrancada, ventanas tapiadas, escalera interior, balcón, techo medio hundido y un agujero en el suelo de arriba. Fuera, jardín con valla rota, árboles secos y tumbas.
+- Bloque nuevo: estantería con libros (se rompe).
+- Optimización:
+  - El mapa de caminos reutiliza la memoria y sólo se recalcula si te mueves de casilla o de piso, o si cambia el mapa.
+  - Al romper muchos bloques seguidos se reconstruye como mucho cada 0,3 s (antes, en cada bloque).
+  - La sala de cada consulta de suelo se recuerda.
+
 ## [0.64.5] — 2026-11-25
 
 - Arreglo: los esqueletos se recomponían aunque los mataras de un tiro a la cabeza.

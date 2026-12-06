@@ -31,6 +31,8 @@
     riot: { name: 'Antidisturbios', hp: 150, speed: 1.45, dmg: 16, gold: [5, 8], reach: 1.1, lean: 0.04, riot: true },
     screamer: { name: 'Chillón', hp: 60, speed: 1.9, dmg: 6, gold: [4, 7], reach: 1.0, lean: 0.15, scream: true },
     crow: { name: 'Cuervo', hp: 12, speed: 4.1, dmg: 5, gold: [1, 1], reach: 0.8, lean: 0, quad: true, fly: true },
+    // (0.66) anda por las paredes: te salta encima y vuelve a la pared, o te escupe desde ella
+    stalker: { name: 'Reptante', hp: 75, speed: 3.3, dmg: 12, gold: [4, 6], reach: 1.1, lean: 0, quad: true, wall: true },
     // sólo muere si le rompes el corazón del pecho; lo demás se le vuelve a unir
     knight: { name: 'Caballero negro', hp: 70, speed: 1.45, dmg: 22, gold: [10, 15], reach: 1.5, lean: 0.03, knight: true, fireImmune: true },
     // muere como cualquiera, pero deja sus restos: si no los destrozas, vuelve más fuerte
@@ -42,6 +44,7 @@
   };
 
   const FALL_TIME = 0.6;
+  const toward = (d, l) => (l > 1e-4 ? d / l : 0);
   // los que huyen cuando les queda poca vida (los zombis sin mente, no)
   const FLEE = { runner: 1, dog: 1, archer: 1, necro: 1, screamer: 1, spitter: 1, skeleton: 1, rat: 1, sporeling: 1 };
   let UID = 0;
@@ -69,6 +72,7 @@
     riot: { ring: true, accel: 4, turn: 5, mass: 2, ringAdd: -0.3, faceClose: 7, faceLos: true, turnMax: 2.4 },
     screamer: { ring: false, accel: 6, turn: 7, mass: 0.8, keep: [9, 15] },
     crow: { ring: false, accel: 5, turn: 7, mass: 0.25 },
+    stalker: { ring: false, accel: 10, turn: 10, mass: 0.7 },
     knight: { ring: true, accel: 3.5, turn: 4, mass: 3, ringAdd: -0.4, faceClose: 6, faceLos: true, turnMax: 2.2, eager: 1.5 },
     revenant: { ring: true, accel: 8, turn: 7, mass: 1, ringAdd: 0.4, eager: 1.2 },
     revpile: { ring: false, accel: 0, turn: 0, mass: 50 },
@@ -115,6 +119,8 @@
       this.noLosT = 0; this.poisonT = 0; this.spotT = 0; this.stuckN = 0; this.stunT = 0; this.suppressT = 0; this.trailT = 0;
       this.twinGrowT = 0; this.unstickA = 0; this.unstickT = 0; this.want = 0; this.weaveF = 0; this.weaveP = 0; this.weaveLean = 0;
       this.windTotal = 1; this.intent = 0;
+      this.wnx = 0; this.wnz = 0; this.wpx = 0; this.wpz = 0; this.wallT = 0; this.hpWall = 0; this.spitT = 0; this.wallSpd = 0;
+      this.badX = 0; this.badZ = 0; this.badT = 0; this.seekStuck = 0; this.wallStuck = 0; this.noDrop = false; this.noLosT = 0;
       this.allowDie = false; this.cauterized = false; this.chargeHit = false; this.enraged = false; this.fled = false; this.headHint = false;
       this.hydraHint = false; this.knightHint = false; this.leapHit = false; this.longHead = false; this.los = false; this.raising = false;
       this.riotHint = false; this.rising = false; this.spitting = false; this.wet = false;
@@ -198,6 +204,7 @@
       this.vx = 0; this.vz = 0; this.aspd = 0;
       this.state = 'chase'; this.stateT = M.rand(0.5, 2);
       this.pathT = 0; this.pdir = [0, 0]; this.direct = false;
+      this.pathLen = 0; this.noPath = false; this.mantleT = 0; this.bashAnim = 0; this.bashT = 0; this.bashCd = 0; this.climbFrom = 0; this.climbTo = 0;
       this.token = false; this.waitT = 0;
       this.leapCd = M.rand(1, 3); this.chargeCd = M.rand(1.5, 4);
       this.sideDir = M.chance(0.5) ? 1 : -1;
@@ -259,7 +266,7 @@
 
     followGround(dt, world) {
       if (this.T.fly) { this.body.y = this.y; return; }
-      if (this.climbing > 0 || this.state === 'leap') { this.body.y = this.y; return; }
+      if (this.climbing > 0 || this.state === 'leap' || (this.T.wall && (this.state === 'wall' || this.state === 'pounce' || this.state === 'fall'))) { this.body.y = this.y; return; }
       // desatasco: si el cuerpo ha quedado metido en algo sólido (al bajar de un coche,
       // un trozo de pared que le cae encima…), sale al hueco libre más cercano
       this.embedT = (this.embedT || 0) - dt;
@@ -270,7 +277,7 @@
           if (++this.embedN >= 2) { this.unstick(world, r, h); this.embedN = 0; }
         } else this.embedN = 0;
       }
-      const g = world.groundAt(this.x, this.z);
+      const g = world.groundAt(this.x, this.z, this.y);   // (0.65) el suelo bajo sus pies, también en un piso de arriba
       if (this.y > g + 0.02) { this.vy -= 18 * dt; this.y = Math.max(g, this.y + this.vy * dt); if (this.y === g) this.vy = 0; }
       else { this.y = M.lerp(this.y, g, Math.min(1, dt * 22)); this.vy = 0; }
       this.body.y = this.y;
@@ -290,7 +297,7 @@
       // ardiendo
       if (this.T.fireImmune) this.burn = 0;
       // el ígneo deja un rastro de brasas
-      if (this.T.trail && this.spawnT <= 0) { this.trailT = (this.trailT || 0) - dt; if (this.trailT <= 0) { this.trailT = 0.9; game.addFire(this.x, this.z, 0.45, 2.2); } }
+      if (this.T.trail && this.spawnT <= 0) { this.trailT = (this.trailT || 0) - dt; if (this.trailT <= 0) { this.trailT = 0.9; game.addFire(this.x, this.z, 0.45, 2.2, 'fire', this.y); } }
       // aura del campeón
       if (this.champion && Math.random() < 0.5) game.particles.spawn(this.x + M.rand(-0.5, 0.5), this.y + M.rand(0.2, this.body.height), this.z + M.rand(-0.5, 0.5), 0, M.rand(0.3, 0.9), 0, 1, 0.8, 0.25, 0.025, 0.7, 1, 1);
       // el agua frena y apaga el fuego
@@ -349,6 +356,7 @@
       }
 
       if (this.T.fly) { this.updateFly(dt, game); return; }
+      if (this.T.wall) { this.updateWall(dt, game); return; }
       const dx = P.x - this.x, dz = P.z - this.z;
       const dist = Math.hypot(dx, dz);
 
@@ -522,7 +530,15 @@
       }
 
       // en la Horda, si te subes a un coche o a un muro bajo, no se quedan mirando: empujan y trepan
+      this.noDrop = game.mode !== 'horde' && !this.noPath && P.y > this.y - 0.6 && !this.fleeT;
       if (game.mode === 'horde' && !this.T.quad && !this.isBoss && P.y - this.y > 0.9 && dist < 2.6) { gx = toX; gz = toZ; want = 1; }
+      // (0.65) estás en otro piso: no se quedan debajo mirando. Van por la escalera (mapa de caminos);
+      // si no hay camino, se acercan para trepar o para echar abajo lo que les corta el paso
+      else if (!this.fleeT && !this.crawling && !this.isBoss && Math.abs(P.y - this.y) > 1.3 && this.state === 'chase') {
+        const p = this.pathTo(game, dist, toX, toZ);
+        if (this.noPath) { gx = toX; gz = toZ; } else { gx = p[0]; gz = p[1]; }
+        want = 1;
+      }
 
       // esquivar cuando el jugador le apunta
       if (B.dodge && !this.crawling && this.state === 'chase' && dist > 6 && dist < 16) {
@@ -589,14 +605,20 @@
       if (!okz) this.vz *= 0.3;
       // trepador: si un obstáculo le corta el paso, trepa por él
       // en la Horda cualquiera trepa a un coche o a una marquesina si te subes encima
-      const climbs = B.climb || (game.mode === 'horde' && !this.T.quad && !this.isBoss && game.player.y - this.y > 0.9 && Math.hypot(game.player.x - this.x, game.player.z - this.z) < 5);
-      if (climbs && spd > 0 && (!okx || !okz) && this.blockedH && this.blockedH - this.y < 3.2) {
-        this.climbing = 0.15;
+      // (0.65) en la mazmorra, también si estás arriba y no hay camino (o el camino es mucho más largo que trepar)
+      const upP = !this.T.quad && !this.isBoss && game.player.y - this.y > 0.9, dP = Math.hypot(game.player.x - this.x, game.player.z - this.z);
+      // (0.66.2) en la mazmorra sólo trepa si no hay camino (o la escalera queda muy lejos): si hay subida, va por ella.
+      // Y nunca con algo encima (bajo una pasarela o un balcón trepaba por el poste y se metía en la losa)
+      const climbs = B.climb || (upP && (game.mode === 'horde' ? dP < 5 : dP < 6 && (this.noPath || this.pathLen > 140)));
+      if (climbs && spd > 0 && (!okx || !okz) && this.blockedH && this.blockedH - this.y < 3.2 && !game.world.isSolidAt(this.x, this.y + 1.95, this.z) && !game.world.isSolidAt(this.x, this.blockedH + 1.6, this.z)) {
+        if (this.climbing <= 0) { this.climbFrom = this.y; this.climbTo = this.blockedH; }
+        this.climbing = 0.18;
         this.y += 2.4 * dt;
         this.vy = 0;
         this.body.y = this.y;
-        this.tryMove(vx * dt * 0.5, vz * dt * 0.5, game.world);
+        if (this.tryMove(vx * dt * 0.5, vz * dt * 0.5, game.world) && this.y > (this.climbTo || 0) - 0.4) this.mantleT = 0.42;   // ya arriba: se impulsa y pasa la pierna
       }
+      if (this.mantleT > 0) this.mantleT -= dt;
       const moved = Math.hypot(this.x - ox0, this.z - oz0);
       this.aspd = M.lerp(this.aspd || 0, moved / Math.max(dt, 1e-4), Math.min(1, dt * 10));
       // la embestida acaba contra la pared: aturdido
@@ -605,8 +627,24 @@
         game.world.damageSphere(this.x + this.chargeX * 0.7, this.y + 1, this.z + this.chargeZ * 0.7, 0.9, 160, game);
         VX.Audio.slam(); game.shake(0.35);
       }
+      // (0.65) sin camino hasta ti y algo le corta el paso: lo echa abajo a golpes (puertas, tablones, muros
+      // de ladrillo; lo indestructible, no). Golpea cada segundo con los dos brazos
+      this.bashCd = Math.max(0, (this.bashCd || 0) - dt);
+      if (this.noPath && !this.isBoss && !this.T.quad && !this.crawling && (!okx || !okz) && this.climbing <= 0 && spd > 0.3 && this.state === 'chase' && game.mode !== 'horde') {
+        this.bashT = (this.bashT || 0) + dt;
+        if (this.bashT > 0.5 && this.bashCd <= 0) {
+          this.bashCd = 1.05; this.bashAnim = 0.45;
+          const l = Math.hypot(vx, vz) || 1, ux = vx / l, uz = vz / l;
+          const n = game.world.damageSphere(this.x + ux * 0.55, this.y + 1.0, this.z + uz * 0.55, 0.55, 22 + (this.T.heavy ? 40 : 0) + this.dmg, game);
+          game.particles.spawn(this.x + ux * 0.5, this.y + 1.1, this.z + uz * 0.5, -ux * 2, 1.5, -uz * 2, 0.45, 0.35, 0.25, 0.07, 0.6);
+          VX.Audio.at(this.x, this.y + 1, this.z, () => { n ? VX.Audio.crumble() : VX.Audio.wall(); }, 3);
+          if (n) { this.pathT = 0; if (!game.bashHint) { game.bashHint = true; game.hud.toast('¡Están echando abajo la pared!'); } }
+        }
+      } else this.bashT = 0;
+      if (this.bashAnim > 0) this.bashAnim -= dt;
+
       // atascado: recalcula camino y prueba un desvío lateral
-      if (spd > 0.4 && moved < spd * dt * 0.2 && this.climbing <= 0 && this.state === 'chase') {
+      if (spd > 0.4 && moved < spd * dt * 0.2 && this.climbing <= 0 && this.state === 'chase' && !(this.noPath && this.bashT > 0)) {
         this.stuckT += dt;
         if (this.stuckT > 0.45) {
           this.pathT = 0; this.direct = false;
@@ -709,8 +747,12 @@
       const P = game.player;
       if (this.pathT <= 0) {
         this.pathT = 0.16 + Math.random() * 0.1;
-        this.direct = dist < 14 && game.world.straightWalk(this.x, this.z, P.x, P.z);
-        if (!this.direct && !game.world.pathDir(this.x, this.z, this.pdir)) { this.pdir[0] = toX; this.pdir[1] = toZ; }
+        // (0.65) por pisos: en línea recta sólo si llega a la altura del jugador; si no, por el mapa de caminos
+        // (0.66.2) recto sólo a la misma altura: entre pisos, siempre por la ruta (por el centro de la escalera)
+        this.direct = dist < 14 && Math.abs(P.y - this.y) < 0.9 && game.world.straightWalk(this.x, this.z, P.x, P.z, this.y, P.y);
+        this.pathLen = this.direct ? 1 : game.world.pathLen(this.x, this.z, this.y);
+        this.noPath = this.pathLen === -1;
+        if (!this.direct && !game.world.pathDir(this.x, this.z, this.pdir, this.y)) { this.pdir[0] = toX; this.pdir[1] = toZ; }
       }
       if (this.direct) { this.pdir[0] = toX; this.pdir[1] = toZ; }
       return this.pdir;
@@ -724,7 +766,7 @@
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * Math.PI * 2 + this.uid, x = P.x + Math.cos(a) * R, z = P.z + Math.sin(a) * R;
         if (cr && cr.insideDeep && !cr.insideDeep(x, z)) continue;
-        const y = W.groundAt(x, z);
+        const y = W.groundAt(x, z, P.y);
         if (Math.abs(y - this.y) > 1.2 || W.boxCollides(x - 0.3, y + 0.2, z - 0.3, x + 0.3, y + 1.6, z + 0.3)) continue;
         if (!W.lineOfSight(x, y + 1.2, z, P.x, P.y + 1.2, P.z)) continue;
         const d = Math.hypot(x - this.x, z - this.z);
@@ -792,7 +834,7 @@
         P.damage(this.dmg * 1.2, this.x, this.z, game);
         VX.Audio.bite();
       }
-      const g = game.world.groundAt(this.x, this.z);
+      const g = game.world.groundAt(this.x, this.z, this.y + 0.3);
       if (this.vy < 0 && this.y <= g) {
         this.y = g; this.vy = 0;
         this.vx = this.leapX * 0.3; this.vz = this.leapZ * 0.3;
@@ -890,7 +932,25 @@
       S.torso = 0.12 + T.lean * 0.5; S.torsoZ = Math.sin(this.walkT) * 0.06;
       S.head = Math.sin(this.walkT * 2) * 0.05; S.headZ = this.tilt + Math.sin(this.walkT * 0.37) * 0.12;
       S.pitch = 0.04 + T.lean; S.yOff = Math.abs(Math.sin(this.walkT)) * 0.03 * (moving ? 1 : 0.2);
-      if (this.climbing > 0) { S.pitch = -0.55; S.armL = S.armR = -2.9 + sw * 0.8; }
+      if (this.climbing > 0) {
+        // (0.65) trepa mano sobre mano: los brazos se alternan arriba, las piernas empujan contra la pared
+        const c = Math.sin(this.walkT * 1.6);
+        S.pitch = -0.38; S.torso = -0.15;
+        S.armL = -2.75 + c * 0.55; S.armR = -2.75 - c * 0.55; S.armLz = -0.05; S.armRz = 0.05;
+        S.legL = -0.6 - Math.max(0, c) * 0.7; S.legR = -0.6 - Math.max(0, -c) * 0.7;
+        S.head = -0.35; S.yOff = 0;
+      } else if (this.mantleT > 0) {
+        // se impulsa sobre el borde: brazos empujando hacia abajo, tronco volcado y una pierna arriba
+        const k = this.mantleT / 0.42;
+        S.pitch = 0.55 * k; S.torso = 0.5 * k;
+        S.armL = S.armR = -0.6 + (1 - k) * 0.4; S.armLz = -0.3; S.armRz = 0.3;
+        S.legL = -1.5 * k; S.legR = 0.2 * k;
+      }
+      if (this.bashAnim > 0) {
+        // aporrea con los dos puños lo que tiene delante
+        const k = this.bashAnim / 0.45, hitK = k > 0.5 ? (1 - k) * 2 : k * 2;
+        S.armL = S.armR = -2.6 + hitK * 1.7; S.armLz = -0.15; S.armRz = 0.15; S.torso = 0.1 + hitK * 0.35;
+      }
       if (this.dodging > 0) S.torsoZ += this.sideDir * 0.35;
       if (this.weaveLean) S.torsoZ += this.weaveLean * 0.3;
       if (this.windup > 0) {
@@ -1037,13 +1097,13 @@
     updateFly(dt, game) {
       const P = game.player, b = this.body, W = game.world;
       this.ceilT = (this.ceilT || 0) - dt;
-      if (this.ceilT <= 0) { this.ceilT = 0.25; this.ceilY = Zombie.ceilAt(W, this.x, this.z, Math.min(this.y, W.groundAt(this.x, this.z) + 0.5)); }
+      if (this.ceilT <= 0) { this.ceilT = 0.25; this.ceilY = Zombie.ceilAt(W, this.x, this.z, Math.min(this.y, W.groundAt(this.x, this.z, this.y) + 0.5)); }
       const dx = P.x - this.x, dz = P.z - this.z, dist = Math.hypot(dx, dz);
       this.attackCd -= dt; this.stateT -= dt;
       this.losT = (this.losT || 0) - dt;
       if (this.losT <= 0) { this.losT = 0.3; this.los = W.lineOfSight(this.x, this.y, this.z, P.x, P.y + 1.4, P.z); }
       let tx, ty, tz, spd = this.baseSpeed;
-      const floorY = Math.max(W.groundAt(this.x, this.z), P.y);
+      const floorY = Math.max(W.groundAt(this.x, this.z, this.y), P.y);
       if (this.state === 'dive') {
         tx = P.x; tz = P.z; ty = P.y + 1.35; spd *= 1.3;
         if (Math.hypot(tx - this.x, ty - this.y, tz - this.z) < 0.75) {
@@ -1064,7 +1124,7 @@
       if (this.state !== 'dive' && (W.isSolidAt(tx, ty, tz) || W.isSolidAt(tx, ty - 0.6, tz))) { tx = P.x + (tx - P.x) * 0.35; tz = P.z + (tz - P.z) * 0.35; }
       if (!this.los && this.state !== 'dive' && W.flowDir(this.x, this.z, this.fdir || (this.fdir = [0, 0])) && (this.fdir[0] || this.fdir[1])) {
         tx = this.x + this.fdir[0] * 2; tz = this.z + this.fdir[1] * 2;
-        ty = Math.min(ty, W.groundAt(this.x, this.z) + 1.6);   // por los pasillos, más bajo
+        ty = Math.min(ty, W.groundAt(this.x, this.z, this.y) + 1.6);   // por los pasillos, más bajo
       }
       // atascado (apenas avanza y no está donde quiere): sube o baja y busca otro lado durante un momento
       this.stuckT = (this.stuckT || 0) + dt;
@@ -1076,7 +1136,7 @@
       if (this.unstickT > 0) {
         this.unstickT -= dt;
         tx = this.x + Math.sin(this.unstickA) * 2; tz = this.z + Math.cos(this.unstickA) * 2;
-        ty = W.groundAt(this.x, this.z) + 1.2;
+        ty = W.groundAt(this.x, this.z, this.y) + 1.2;
       }
       let gx = tx - this.x, gy = ty - this.y, gz = tz - this.z;
       const gl = Math.hypot(gx, gy, gz) || 1;
@@ -1102,7 +1162,7 @@
           else if (free(this.x, this.y - 0.3, this.z)) { this.vy = -2; this.y -= 2 * dt; }
         }
       }
-      const g = W.groundAt(this.x, this.z);
+      const g = W.groundAt(this.x, this.z, this.y);
       if (this.y < g + 0.35) { this.y = g + 0.35; this.vy = Math.max(0, this.vy); }
       // si aun así acaba metido en el techo (techos bajos, derrumbes), baja al hueco libre
       if (W.isSolidAt(this.x, this.y + 0.15, this.z)) { for (let k = 0; k < 40 && W.isSolidAt(this.x, this.y + 0.15, this.z) && this.y > g + 0.4; k++) this.y -= 0.25; this.vy = Math.min(0, this.vy); }
@@ -1111,6 +1171,166 @@
       this.animateCrow(dt);
       b.x = this.x; b.y = this.y; b.z = this.z;
       b.computeWorld();
+    }
+
+    // ---------------- Reptante (0.66) ----------------
+    // Busca la pared más cercana a ti, trepa y se mueve por ella siguiéndote. Desde arriba te salta encima
+    // (y luego vuelve a la pared) o te escupe ácido. Si le das fuerte mientras está colgado, se cae.
+    findWall(W, P) {
+      let best = null, bs = 1e9;
+      const oy = this.y + 1.2;
+      for (let i = 0; i < 16; i++) {
+        const a = i / 16 * Math.PI * 2 + this.uid, dx = Math.sin(a), dz = Math.cos(a);
+        const h = W.raycast(this.x, oy, this.z, dx, 0, dz, 10);
+        if (!h || h.ny || (!h.nx && !h.nz)) continue;
+        if (!W.isSolidAt(h.x - h.nx * 0.2, oy + 1.2, h.z - h.nz * 0.2)) continue;   // que sea una pared alta, no una caja
+        if (this.badT > 0 && Math.hypot(h.x - this.badX, h.z - this.badZ) < 1.5) continue;   // ahí ya no pudo subir
+        const sc = h.t + Math.hypot(h.x - P.x, h.z - P.z) * 0.45;
+        if (sc < bs) { bs = sc; best = h; }
+      }
+      return best;
+    }
+    wallOk(W, x, y, z) {   // ¿hay pared detrás de (x, y, z) y hueco libre donde está?
+      return W.isSolidAt(x - this.wnx * 0.45, y + 0.35, z - this.wnz * 0.45) && !W.isSolidAt(x, y + 0.35, z) && !W.isSolidAt(x + this.wnx * 0.25, y + 0.7, z + this.wnz * 0.25);
+    }
+    updateWall(dt, game) {
+      const P = game.player, b = this.body, W = game.world;
+      this.stateT -= dt; this.attackCd -= dt; this.wallT -= dt; this.badT -= dt;
+      const dx = P.x - this.x, dz = P.z - this.z, dist = Math.hypot(dx, dz), d3 = Math.hypot(dx, P.y + 1 - this.y, dz);
+      this.losT -= dt;
+      if (this.losT <= 0) { this.losT = 0.25; this.los = W.lineOfSight(this.x + this.wnx * 0.3, this.y + 0.5, this.z + this.wnz * 0.3, P.x, P.y + 1.2, P.z); }
+      if (this.state === 'chase') this.state = 'seek';
+      let spd = 0;
+      if (this.state === 'seek' || this.state === 'ground') {
+        // por el suelo: en 'ground' (tras saltar) va a por ti un momento; en 'seek' busca su pared
+        this.followGround(dt, W);
+        let gx = toward(dx, dist), gz = toward(dz, dist);
+        if (this.state === 'seek') {
+          if (this.wallT <= 0) {
+            this.wallT = 0.8;
+            const h = this.findWall(W, P);
+            if (h) { this.wpx = h.x; this.wpz = h.z; this.wnx = h.nx; this.wnz = h.nz; } else this.wnx = this.wnz = 0;
+          }
+          if (this.wnx || this.wnz) {
+            const tx = this.wpx + this.wnx * 0.3 - this.x, tz = this.wpz + this.wnz * 0.3 - this.z, tl = Math.hypot(tx, tz);
+            gx = tx / (tl || 1); gz = tz / (tl || 1);
+            if (tl < 0.5 || (tl < 1.7 && this.seekStuck > 0.4)) {   // llega a la pared (o casi, y algo le frena): salta a ella
+              const ax = this.wpx + this.wnx * 0.3, az = this.wpz + this.wnz * 0.3;
+              if (this.wallOk(W, ax, this.y + 0.3, az)) { this.x = ax; this.z = az; this.state = 'wall'; this.hpWall = this.hp; this.stateT = M.rand(0.6, 1.2); this.wallStuck = 0; VX.Audio.at(this.x, this.y + 1, this.z, () => VX.Audio.crumble(), 2); }
+              else { this.badX = this.wpx; this.badZ = this.wpz; this.badT = 6; this.wallT = 0; }
+            }
+          } else { const p = this.pathTo(game, dist, toward(dx, dist), toward(dz, dist)); gx = p[0]; gz = p[1]; }
+        } else {
+          if (dist > 1.2) { const p = this.pathTo(game, dist, toward(dx, dist), toward(dz, dist)); gx = p[0]; gz = p[1]; } else gx = gz = 0;
+          if (dist < this.reach + 0.3 && Math.abs(P.y - this.y) < 1.2 && this.attackCd <= 0) {
+            this.attackCd = 1.5; this.windup = 0.2; this.windTotal = 0.2;
+            P.damage(this.dmg, this.x, this.z, game); VX.Audio.bite();
+          }
+          if (this.stateT <= 0) { this.state = 'seek'; this.wallT = 0; }
+        }
+        const sp = this.speed * (this.stunT > 0 ? 0 : 1);
+        this.vx += (gx * sp - this.vx) * Math.min(1, dt * 10); this.vz += (gz * sp - this.vz) * Math.min(1, dt * 10);
+        const okx = this.tryMove((this.vx + this.kx) * dt, 0, W), okz = this.tryMove(0, (this.vz + this.kz) * dt, W);
+        this.kx *= Math.pow(0.02, dt); this.kz *= Math.pow(0.02, dt);
+        spd = Math.hypot(this.vx, this.vz);
+        this.seekStuck = (!okx || !okz) && this.state === 'seek' ? this.seekStuck + dt : Math.max(0, this.seekStuck - dt);
+        if (this.seekStuck > 2.5) { this.badX = this.wpx; this.badZ = this.wpz; this.badT = 6; this.wallT = 0; this.seekStuck = 0; }
+        b.yaw = Math.atan2(this.vx || dx, this.vz || dz);
+        this.animateDog(dt, spd);
+      } else if (this.state === 'wall') {
+        // por la pared: de lado hacia donde estás y a un par de metros por encima de ti
+        const ground = W.groundAt(this.x, this.z, this.y), ceil = Zombie.ceilAt(W, this.x, this.z, this.y);
+        const ht = M.clamp(P.y + 2.3, ground + 1.6, Math.min(ground + 5.5, ceil - 0.9));
+        const tx = -this.wnz, tz = this.wnx, along = (P.x - this.x) * tx + (P.z - this.z) * tz;
+        const sp = this.speed * 0.75;
+        const mv = Math.abs(along) > 1.2 ? M.clamp(along, -1, 1) * sp * dt : 0;
+        let ny = this.y + M.clamp(ht - this.y, -1, 1) * 2.4 * dt;
+        let nx = this.x + tx * mv, nz = this.z + tz * mv;
+        if (!this.wallOk(W, nx, ny, nz)) {
+          if (this.wallOk(W, this.x, ny, this.z)) { nx = this.x; nz = this.z; }        // esquina: se queda
+          else if (this.wallOk(W, nx, this.y, nz)) ny = this.y;                         // la pared no sube más
+          else { nx = this.x; nz = this.z; ny = this.y; }
+        }
+        spd = Math.hypot(nx - this.x, ny - this.y, nz - this.z) / Math.max(dt, 1e-4);
+        this.x = nx; this.y = ny; this.z = nz;
+        // no consigue subir (un saliente, una viga): si está muy abajo se suelta y busca otra pared
+        this.wallStuck = spd < 0.15 && Math.abs(ht - this.y) > 0.6 ? this.wallStuck + dt : 0;
+        // sin verte un buen rato desde ahí: busca otra pared
+        this.noLosT = this.los ? 0 : this.noLosT + dt;
+        if (this.noLosT > 3) { this.noLosT = 0; this.badX = this.x; this.badZ = this.z; this.badT = 5; this.state = 'fall'; this.vx = this.wnx * 1.5; this.vz = this.wnz * 1.5; this.vy = 0; }
+        if (this.wallStuck > 1.2 && this.y < ground + 1) { this.badX = this.x; this.badZ = this.z; this.badT = 6; this.state = 'seek'; this.wallT = 0; this.wallStuck = 0; }
+        // te alejas por donde la pared no sigue: se descuelga y busca otra
+        if (Math.abs(along) > 7 && spd < 0.2) { this.state = 'fall'; this.vx = this.wnx * 1.5; this.vz = this.wnz * 1.5; this.vy = 0; }
+        // si le das fuerte, se cae
+        else if (this.hp < this.hpWall - this.maxHp * 0.28) {
+          this.state = 'fall'; this.vx = this.wnx * 2; this.vz = this.wnz * 2; this.vy = 1;
+          game.hud.toast('¡Lo has tirado de la pared!');
+        }
+        // ataque: salta sobre ti o escupe
+        if (this.spitT > 0) {
+          this.spitT -= dt;
+          if (this.spitT <= 0) this.spitAcid(game);
+        } else if (this.los && this.attackCd <= 0 && this.stateT <= 0 && (this.y > ground + 1 || this.wallStuck > 0.6)) {
+          if (d3 < 6.5 || (d3 < 11 && Math.random() < 0.55)) this.pounce(game);
+          else if (d3 < 17) { this.spitT = 0.55; this.windup = 0.55; this.windTotal = 0.55; this.attackCd = M.rand(2, 3); VX.Audio.at(this.x, this.y + 0.5, this.z, () => VX.Audio.groan && VX.Audio.groan(), 3); }
+        }
+        this.animateDog(dt, spd * 1.4);
+        b.yaw = Math.atan2(-this.wnx, -this.wnz);
+        b.pitch = -1.45;   // panza contra la pared, cabeza hacia arriba
+        b.yOff = 0;
+      } else {
+        // 'pounce' (salto hacia ti) y 'fall' (se cae de la pared): vuelo con gravedad
+        this.vy -= 18 * dt;
+        const nx = this.x + this.vx * dt, nz = this.z + this.vz * dt;
+        if (!W.isSolidAt(nx, this.y + 0.4, this.z)) this.x = nx; else this.vx *= -0.2;
+        if (!W.isSolidAt(this.x, this.y + 0.4, nz)) this.z = nz; else this.vz *= -0.2;
+        this.y += this.vy * dt;
+        if (this.vy > 0 && W.isSolidAt(this.x, this.y + 0.8, this.z)) this.vy = 0;
+        if (this.state === 'pounce' && !this.leapHit && Math.hypot(P.x - this.x, P.y + 0.9 - (this.y + 0.3), P.z - this.z) < 1.05) {
+          this.leapHit = true;
+          P.damage(this.dmg * 1.3, this.x, this.z, game);
+          P.knock && P.knock(this.vx * 0.3, this.vz * 0.3, 2);
+          VX.Audio.bite(); game.shake(0.2);
+          this.vx *= -0.25; this.vz *= -0.25;
+        }
+        const g = W.groundAt(this.x, this.z, this.y + 0.3);
+        if (this.vy < 0 && this.y <= g) {
+          this.y = g; this.vy = 0; this.vx *= 0.2; this.vz *= 0.2;
+          if (this.state === 'fall') { this.stunT = 0.7; this.stateT = 1.6; } else this.stateT = M.rand(1.0, 1.8);
+          this.state = 'ground'; this.attackCd = Math.max(this.attackCd, 0.5);
+          game.particles.spawn(this.x, this.y + 0.05, this.z, 0, 1, 0, 0.35, 0.3, 0.28, 0.08, 0.5);
+        }
+        spd = 0;
+        this.animateDog(dt, 0);
+        const P_ = b.byName;
+        if (this.state === 'pounce') { P_.armL.ax = P_.armR.ax = -1.25; P_.legL.ax = P_.legR.ax = 0.9; }   // patas por delante, garras abiertas
+        b.yaw = Math.atan2(this.vx || dx, this.vz || dz);
+        b.pitch = M.clamp(-this.vy * 0.07, -0.7, 0.7);
+        b.yOff = 0;
+      }
+      this.windup = Math.max(0, this.windup - dt);
+      b.x = this.x; b.y = this.y; b.z = this.z;
+      b.computeWorld();
+    }
+    pounce(game) {
+      const P = game.player;
+      const T = M.clamp(Math.hypot(P.x - this.x, P.z - this.z) / 10, 0.35, 0.85);
+      const tx = P.x + (P.vx || 0) * T * 0.6, tz = P.z + (P.vz || 0) * T * 0.6;
+      this.vx = (tx - this.x) / T; this.vz = (tz - this.z) / T;
+      this.vy = (P.y + 0.7 - this.y + 0.5 * 18 * T * T) / T;
+      this.x += this.wnx * 0.25; this.z += this.wnz * 0.25;
+      this.state = 'pounce'; this.leapHit = false;
+      this.attackCd = M.rand(2.4, 3.6);
+      VX.Audio.at(this.x, this.y + 0.5, this.z, () => { VX.Audio.dash(); }, 3);
+    }
+    spitAcid(game) {
+      const P = game.player, head = this.body.byName.head;
+      const sx = head && head.wp && !head.detached ? head.wp[0] : this.x, sy = head && head.wp && !head.detached ? head.wp[1] : this.y + 0.6, sz = head && head.wp && !head.detached ? head.wp[2] : this.z;
+      const tx = P.x + P.vx * 0.4, tz = P.z + P.vz * 0.4, ty = P.y + 1.0;
+      const d = Math.hypot(tx - sx, ty - sy, tz - sz) || 1, T = d / 14;
+      game.projectiles.push({ x: sx, y: sy, z: sz, vx: (tx - sx) / T, vy: (ty - sy) / T + 0.5 * 6 * T, vz: (tz - sz) / T, g: 6,
+        dmg: this.dmg * 0.9, life: 3, rot: 0, col: [0.55, 1, 0.3], glow: 0.8, blastR: 0.35, blockDmg: 8, acid: true, size: 0.05 });
+      VX.Audio.bite();
     }
 
     animateCrow(dt) {
@@ -1155,7 +1375,7 @@
         for (let k = 0; k < 12; k++) {
           const a = (k / 12) * Math.PI * 2 + rad;
           const nx = this.x + Math.sin(a) * rad, nz = this.z + Math.cos(a) * rad;
-          const g = world.groundAt(nx, nz);
+          const g = world.groundAt(nx, nz, this.y);
           if (Math.abs(g - this.y) > 2.2) continue;
           if (world.boxCollides(nx - r, g + 0.06, nz - r, nx + r, g + 0.06 + h, nz + r)) continue;
           const sc = rad + Math.max(0, g - this.y) * 3 + g * 0.5;
@@ -1173,14 +1393,20 @@
       const r = Math.min(this.radius, 0.22), h = this.crawling ? 0.45 : (this.T.quad ? 0.75 : 1.4);
       const nx = this.x + dx, nz = this.z + dz;
       // altura de referencia: la real bajo los pies (this.y puede ir un poco por detrás al subir)
-      const fy = this.state === 'leap' ? this.y : Math.max(this.y, world.groundAt(this.x, this.z));
-      let g = world.groundAt(nx, nz);
+      const fy = this.state === 'leap' ? this.y : Math.max(this.y, world.groundAt(this.x, this.z, this.y));
+      let g = world.groundAt(nx, nz, fy);
       this.blockedH = 0;
       if (g - fy > 0.55) { this.blockedH = g; return false; }
+      // (0.66.2) por una escalera o un borde: no se tira al vacío si vas a por alguien que está a su altura o más arriba
+      if (this.noDrop && fy - g > 1.1) {
+        let gm = g;
+        for (let k = 0; k < 4; k++) gm = Math.max(gm, world.groundAt(nx + (k & 1 ? r : -r), nz + (k & 2 ? r : -r), fy));
+        if (fy - gm > 1.1) return false;
+      }
       // el pie puede apoyarse en el escalón de al lado (escaleras empinadas de 2 en 2 vóxeles)
       const rr = r + 0.002, c0 = g;
       for (let k = 0; k < 4; k++) {
-        const gg = world.groundAt(nx + (k & 1 ? rr : -rr), nz + (k & 2 ? rr : -rr));
+        const gg = world.groundAt(nx + (k & 1 ? rr : -rr), nz + (k & 2 ? rr : -rr), fy);
         if (gg > g && gg - c0 <= 0.55 && gg - fy <= 1.05) g = gg;
       }
       const base = Math.max(g, fy) + 0.06;
@@ -1408,7 +1634,7 @@
         VX.Audio.at(this.x, this.y + 1.2, this.z, () => { VX.Audio.zombieDie(); }, 4);
         // (en el cooperativo los restos los crea el anfitrión y llegan como réplica)
         if (!VX.Coop.isClient) {
-          const pl = new Zombie('revpile', this.x, this.z, game.floor, { y: game.world.groundAt(this.x, this.z), gen: (this.gen || 0) + 1 });
+          const pl = new Zombie('revpile', this.x, this.z, game.floor, { y: game.world.groundAt(this.x, this.z, this.y), gen: (this.gen || 0) + 1 });
           pl.body.yaw = Math.random() * 6.28; pl.body.computeWorld();
           game.enemies.push(pl);
         }
@@ -1421,20 +1647,20 @@
       if (this.T.reassemble && !this.champion && !this.risen && !this.headKill && !(b.byName.head.detached || b.broken('head', 0.55))) {
         b.collapse(game.gibs, dir[0], dir[2], 1.5);
         VX.Audio.crumble();
-        game.queueRise(this.x, this.z, this.elite);
+        game.queueRise(this.x, this.z, this.elite, this.y);
         game.hud.toast('Los huesos tiemblan… ¡apunta a la cabeza!');
         return;
       }
-      if (this.T.trail) game.addFire(this.x, this.z, 1.4, 4);
+      if (this.T.trail) game.addFire(this.x, this.z, 1.4, 4, 'fire', this.y);
       if (this.T.mimic) {
         // el mímico suelta lo que guardaba de verdad
         const up = VX.Upgrades.random(1, game, [], 'rare')[0];
-        if (up) game.pickups.addItem({ kind: 'upgrade', up, price: 0, x: this.x, y: game.world.groundAt(this.x, this.z) + 0.3, z: this.z, title: up.name + ' ★ RARA', desc: up.desc, color: up.color, shape: up.shape });
+        if (up) game.pickups.addItem({ kind: 'upgrade', up, price: 0, x: this.x, y: game.world.groundAt(this.x, this.z, this.y) + 0.3, z: this.z, title: up.name + ' ★ RARA', desc: up.desc, color: up.color, shape: up.shape });
         game.hud.banner('MÍMICO DERROTADO', 'Ha escupido su tesoro', 2.5);
       }
-      if (this.T.sporeBurst) { game.addFire(this.x, this.z, 1.5, 4, 'poison'); VX.Audio.splat && VX.Audio.splat(); }
+      if (this.T.sporeBurst) { game.addFire(this.x, this.z, 1.5, 4, 'poison', this.y); VX.Audio.splat && VX.Audio.splat(); }
       if (this.T.bloat) {   // gordo: revienta en una nube de ácido que quema y frena
-        game.addFire(this.x, this.z, 2.6, 6, 'poison');
+        game.addFire(this.x, this.z, 2.6, 6, 'poison', this.y);
         const f = game.fires[game.fires.length - 1]; if (f && f.kind === 'poison') f.slow = true;
         for (let i = 0; i < 14; i++) game.particles.spawn(this.x, this.y + 1, this.z, M.rand(-4, 4), M.rand(1, 4), M.rand(-4, 4), 0.5, 0.8, 0.15, M.rand(0.03, 0.05), M.rand(0.5, 1), 0.4);   // salpicones (el gas lo pinta renderGas)
         VX.Audio.at(this.x, this.y + 1, this.z, () => { VX.Audio.splat(); VX.Audio.splat(); }, 5);
@@ -1462,7 +1688,7 @@
         // (0.62) la mitad de las veces suelta una mejora rara; la otra, oro de más y esencia
         const up = Math.random() < 0.5 ? VX.Upgrades.random(1, game, [], 'rare')[0] : null;
         if (!up) { game.pickups.dropGold(this.x, this.y + 1, this.z, 20 + game.floor); VX.Profile.add('essence', 3); VX.Profile.save(); game.essenceBanked = (game.essenceBanked || 0) + 3; game.hud.toast && game.hud.toast('+3 de esencia'); }
-        if (up) game.pickups.addItem({ kind: 'upgrade', up, price: 0, x: this.x, y: game.world.groundAt(this.x, this.z) + 0.3, z: this.z, title: up.name + ' ★ RARA', desc: up.desc, color: up.color, shape: up.shape });
+        if (up) game.pickups.addItem({ kind: 'upgrade', up, price: 0, x: this.x, y: game.world.groundAt(this.x, this.z, this.y) + 0.3, z: this.z, title: up.name + ' ★ RARA', desc: up.desc, color: up.color, shape: up.shape });
         game.pickups.dropGold(this.x, this.y + 1, this.z, 15 + game.floor);
         game.hud.banner('¡CAMPEÓN ABATIDO!', 'Ha dejado algo valioso', 2.5);
         if (game.champion === this) { game.champion = null; game.hud.hideBoss(); }
@@ -1474,7 +1700,7 @@
         b.afterCarve(rem, game.gibs, dir[0] * 4, 3, dir[2] * 4);
         b.collapse(game.gibs, dir[0], dir[2], 5);
         game.particles.blood(this.x, this.y + 0.9, this.z, dir[0], 1, dir[2], 34);
-        const gy = game.world.groundAt(this.x, this.z);
+        const gy = game.world.groundAt(this.x, this.z, this.y);
         for (let i = 0; i < 6; i++) game.addDecal(this.x + M.rand(-1.2, 1.2), gy, this.z + M.rand(-1.2, 1.2), 1, M.rand(0.15, 0.3));
       } else {
         b.collapse(game.gibs, dir[0], dir[2], 2.2);
@@ -1713,8 +1939,8 @@
       const room = game.currentRoom;
       let x = px, z = pz;
       if (room && !room.contains(x, z)) { x = this.x; z = this.z; }
-      if (game.world.isSolidAt(x, game.world.groundAt(x, z) + 0.3, z)) { x = this.x; z = this.z; }
-      const bud = new Zombie('hydrabud', x, z, game.floor, { y: game.world.groundAt(x, z), gen: (this.gen || 0) + 1 });
+      if (game.world.isSolidAt(x, game.world.groundAt(x, z, this.y) + 0.3, z)) { x = this.x; z = this.z; }
+      const bud = new Zombie('hydrabud', x, z, game.floor, { y: game.world.groundAt(x, z, this.y), gen: (this.gen || 0) + 1 });
       bud.body.yaw = Math.random() * 6.28; bud.body.computeWorld();
       game.enemies.push(bud);
       for (let i = 0; i < 10; i++) game.particles.spawn(x, bud.y + 0.2, z, M.rand(-1.5, 1.5), M.rand(1, 3), M.rand(-1.5, 1.5), 0.5, 0.9, 0.25, 0.03, 0.7, 0.6);
@@ -1882,7 +2108,7 @@
       game.pickups.dropGold(this.x, this.y + 0.8, this.z, M.randInt(this.gold[0], this.gold[1]) * (game.weapon.mods.greed ? 2 : 1));
       // a veces suelta algo para lanzar (los élites y campeones, bastante más)
       if (!this.champion && Math.random() < (this.elite ? 0.25 : 0.02) && VX.Throw.randomType(game.weapon)) {   // el campeón ya suelta su mejora: sólo una cosa
-        const t = VX.Throw.randomType(game.weapon), gy = game.world.groundAt(this.x, this.z);
+        const t = VX.Throw.randomType(game.weapon), gy = game.world.groundAt(this.x, this.z, this.y);
         game.pickups.addItem({ ...VX.Throw.item(t, 1, 0), x: this.x, y: gy + 0.3, z: this.z });
       }
       // llaves al azar (sólo en la mazmorra): pocas, más de los élites y del campeón
