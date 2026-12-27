@@ -134,7 +134,7 @@
     const ctx = A().ctx;
     const o = ctx.createOscillator(); o.type = type; o.frequency.value = f(note);
     const g = ctx.createGain();
-    g.gain.setValueAtTime(vol, t);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.004);   // (0.68) sin chasquido al empezar
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g); g.connect(Mu.out);
     if (echo > 0) { const s = ctx.createGain(); s.gain.value = echo; g.connect(s); s.connect(Mu.sendDelay); }
@@ -160,7 +160,7 @@
     o.frequency.setValueAtTime(140, t);
     o.frequency.exponentialRampToValueAtTime(40, t + 0.12);
     const g = ctx.createGain();
-    g.gain.setValueAtTime(vol, t);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.004);   // (0.68) sin chasquido al empezar
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
     o.connect(g); g.connect(Mu.out);
     o.start(t); o.stop(t + 0.35);
@@ -171,7 +171,7 @@
     const s = ctx.createBufferSource(); s.buffer = A().noiseBuf;
     const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = freq;
     const g = ctx.createGain();
-    g.gain.setValueAtTime(vol, t);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.004);   // (0.68) sin chasquido al empezar
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     s.connect(fl); fl.connect(g); g.connect(Mu.out);
     s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
@@ -181,7 +181,7 @@
   function bassTone(t, fr, dur, vol) {
     const ctx = A().ctx;
     const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = fr;
-    const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);   // (0.68) sin chasquido al empezar
     o.connect(g); g.connect(Mu.out); o.start(t); o.stop(t + dur + 0.02);
   }
 

@@ -8,7 +8,8 @@
     try {
       // (0.67) en el móvil, búferes algo más grandes ('balanced'): con 'interactive' el hilo de audio
       // no llegaba a tiempo cuando la partida iba cargada y la música se entrecortaba («se petaba»)
-      try { A.ctx = new (window.AudioContext || window.webkitAudioContext)(A.mobile ? { latencyHint: 'balanced' } : undefined); }
+      // (0.68) en el móvil, ~60 ms de búfer: con menos, el hilo de audio no llega y se oyen chasquidos
+      try { A.ctx = new (window.AudioContext || window.webkitAudioContext)(A.mobile ? { latencyHint: 0.06 } : undefined); }
       catch (e) { A.ctx = new (window.AudioContext || window.webkitAudioContext)(); }
       A.master = A.ctx.createGain();
       // arranca en silencio y sube poco a poco: al entrar o recargar no puede sonar un golpe fuerte
@@ -34,14 +35,21 @@
         }
         return b;
       };
+      const irMono = (secs, decay) => {
+        const n = Math.floor(A.ctx.sampleRate * secs), b = A.ctx.createBuffer(1, n, A.ctx.sampleRate), d = b.getChannelData(0);
+        for (let i = 0; i < n; i++) { const t = i / n; d[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, decay) * (i < 40 ? i / 40 : 1); }
+        return b;
+      };
       // (0.67) en el móvil, colas de eco más cortas: la convolución larga es lo que más gasta del audio
-      A.revSmall = A.ctx.createConvolver(); A.revSmall.buffer = ir(A.mobile ? 0.45 : 0.7, 3.2);
-      A.revLarge = A.ctx.createConvolver(); A.revLarge.buffer = ir(A.mobile ? 1.3 : 2.8, 2.2);
+      // (0.68) en el móvil, UNA sola convolución y en mono (la mitad de trabajo, y la otra mitad otra vez):
+      // las dos colas en estéreo eran lo que más cargaba el audio del teléfono
+      A.revSmall = A.ctx.createConvolver(); A.revSmall.buffer = A.mobile ? irMono(0.9, 2.6) : ir(0.7, 3.2);
+      A.revLarge = A.mobile ? A.revSmall : A.ctx.createConvolver(); if (!A.mobile) A.revLarge.buffer = ir(2.8, 2.2);
       A.revSmallG = A.ctx.createGain(); A.revLargeG = A.ctx.createGain();
       A.revSmallG.gain.value = 0.18; A.revLargeG.gain.value = 0.05;
       const pre = A.ctx.createBiquadFilter(); pre.type = 'lowpass'; pre.frequency.value = 3200;
       A.sfx.connect(pre);
-      pre.connect(A.revSmall); pre.connect(A.revLarge);
+      pre.connect(A.revSmall); if (!A.mobile) pre.connect(A.revLarge);
       A.revSmall.connect(A.revSmallG); A.revLarge.connect(A.revLargeG);
       A.revSmallG.connect(A.master); A.revLargeG.connect(A.master);
       const len = A.ctx.sampleRate * 1.0;
@@ -135,6 +143,15 @@
     return p;
   }
 
+  // (0.68) cada sonido entra con un fundido de 3 ms (antes empezaba de golpe a todo volumen: en el
+  // altavoz del móvil eso se oye como un «petardeo» en cada disparo, paso o golpe)
+  function atk(g, t, vol, dur) {
+    const a = Math.min(0.003, dur * 0.25);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + a);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  }
+  A._atk = atk;
   function tone(freq, dur, type = 'sine', vol = 0.3, slideTo = null, delay = 0, pan) {
     if (!A.ctx || !A.enabled) return;
     const t = A.ctx.currentTime + delay;
@@ -143,8 +160,7 @@
     o.type = type;
     o.frequency.setValueAtTime(freq, t);
     if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(slideTo, 1), t + dur);
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    atk(g, t, vol, dur);
     const dst = out(pan); if (!dst) return;
     o.connect(g); g.connect(dst);
     if (!A.voice(o)) return;
@@ -159,8 +175,7 @@
     const f = A.ctx.createBiquadFilter();
     f.type = type; f.frequency.value = freq; f.Q.value = q;
     const g = A.ctx.createGain();
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    atk(g, t, vol, dur);
     const dst = out(pan); if (!dst) return;
     s.connect(f); f.connect(g); g.connect(dst);
     if (!A.voice(s)) return;
@@ -220,7 +235,7 @@
   // límite de sonidos a la vez (0.52): en un tiroteo grande se acumulaban cientos de nodos de audio
   // y el móvil se ahogaba. Si ya suenan demasiados, los nuevos (los más pequeños) se saltan.
   A.voices = 0;
-  A.maxVoices = A.mobile ? 40 : 96;
+  A.maxVoices = A.mobile ? 32 : 96;   // (0.68) en el móvil, menos voces a la vez (las que sobran no suenan, no se cortan)
   A.voice = (node) => { if (A.voices >= A.maxVoices) return false; A.voices++; node.onended = () => { A.voices--; }; return true; };
   A._tone = tone; A._noise = noise;
   A.setVolume = (v) => { A.volume = v; if (A.sfx) A.sfx.gain.value = v * 0.5; };

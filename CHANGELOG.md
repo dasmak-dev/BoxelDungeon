@@ -3,6 +3,23 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [versionado semántico](https://semver.org/lang/es/).
 La versión actual también se ve en la esquina de la pantalla de título (`VX.VERSION` en `js/core/namespace.js`).
 
+## [0.68.0] — 2026-12-27
+
+- Calidad gráfica: el ajuste automático se hace UNA sola vez.
+  - En la primera partida en el aparato mide los FPS y baja la calidad por escalones hasta que va estable a 60.
+  - Si no llega a 60 ni en lo más bajo, se queda en 30 FPS con la mejor calidad que aguante 30.
+  - El resultado se escribe en tus Ajustes y se guarda, con un aviso de lo que ha elegido.
+  - A partir de ahí no se vuelve a tocar nada: si cambias algo, se queda como lo dejas (y si lo cambias durante el ajuste, el ajuste se para).
+  - Para repetirlo, marca «Ajuste automático» en Ajustes → Gráficos y se hará en la próxima partida.
+  - Antes la calidad automática subía y bajaba todo el rato, y encima de tus ajustes.
+- Nuevo ajuste «Resolución» (100, 85, 70 o 55 %).
+- Los preajustes MÓVIL y PC ya no reactivan el ajuste automático.
+- Sonido en el móvil sin «petardeos»:
+  - Cada sonido entra con un fundido de 3 ms. Antes empezaba de golpe a todo volumen y en el altavoz del móvil chasqueaba; pasaba también en las notas de la música.
+  - El búfer de audio del móvil es de ~60 ms.
+  - En el móvil hay una sola reverberación, en mono, en vez de dos en estéreo.
+  - Como mucho suenan 32 voces a la vez.
+
 ## [0.67.0] — 2026-12-25
 
 - Móvil:

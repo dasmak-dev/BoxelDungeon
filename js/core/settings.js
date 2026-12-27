@@ -19,7 +19,8 @@
     dust: true,          // motas de polvo en el haz de la linterna
     groundFog: true,     // niebla baja a ras de suelo en la mazmorra
     soundViz: false,     // indicadores en pantalla de dónde vienen los sonidos
-    autoQuality: true,   // baja la calidad si caen los FPS
+    autoQuality: true,   // (0.68) ajuste automático pendiente: se hace UNA vez, se guarda en estos ajustes y se apaga
+    resScale: 1,         // (0.68) resolución de dibujo sobre la de la calidad (1, 0,85, 0,7…)
     enemyLocator: false, // flechas con la distancia a los últimos enemigos
     bloom: true,         // resplandor de luces y brillos
     ssao: true,          // oclusión ambiental (rincones más oscuros; calidad alta)
@@ -48,8 +49,8 @@
   const KEY_DEFAULTS = { ...DEFAULTS.keys };
   // preajustes de gráficos
   const PRESETS = {
-    movil: { quality: 'media', shadows: false, torchShadows: false, ssao: false, bloom: false, dust: false, groundFog: false, autoQuality: true, fpsCap: 60 },
-    pc: { quality: 'alta', shadows: true, torchShadows: true, ssao: true, bloom: true, dust: true, groundFog: true, autoQuality: true, fpsCap: 0 },
+    movil: { quality: 'media', shadows: false, torchShadows: false, ssao: false, bloom: false, dust: false, groundFog: false, fpsCap: 60, resScale: 1 },
+    pc: { quality: 'alta', shadows: true, torchShadows: true, ssao: true, bloom: true, dust: true, groundFog: true, fpsCap: 0, resScale: 1 },
   };
 
   const Settings = {
@@ -76,7 +77,7 @@
 
     reset() { this.data = { ...DEFAULTS, keys: { ...KEY_DEFAULTS } }; if (this.isMobile()) Object.assign(this.data, PRESETS.movil, { mobilePreset: 1, brightness: 1.45, mobileBright: 1 }); this.save(); this.apply(); },
     PRESETS,
-    preset(name) { Object.assign(this.data, PRESETS[name]); this.save(); this.apply(); },
+    preset(name) { if (VX.calib && VX.calib.on) { VX.calib.on = false; this.data.autoQuality = false; } Object.assign(this.data, PRESETS[name]); this.save(); this.apply(); },
     // ¿móvil o tableta? (pantalla táctil sin ratón, o lo dice el navegador)
     isMobile() {
       try {
@@ -111,7 +112,12 @@
       return N[code] || code;
     },
 
-    set(key, value) { this.data[key] = value; this.save(); this.apply(); },
+    set(key, value) {
+      // (0.68) si el jugador toca un ajuste gráfico mientras se hace el ajuste automático, manda él
+      const GFX = ['quality', 'shadows', 'torchShadows', 'ssao', 'bloom', 'dust', 'groundFog', 'resScale', 'fpsCap', 'batterySaver'];
+      if (GFX.includes(key) && VX.calib && VX.calib.on) { VX.calib.on = false; this.data.autoQuality = false; this.data.calibrated = 1; }
+      this.data[key] = value; this.save(); this.apply();
+    },
 
     // Aplica los ajustes a los sistemas
     apply() {
@@ -124,12 +130,6 @@
         VX.Renderer.fov = d.fov * Math.PI / 180;
         VX.Renderer.setQuality(d.quality, d.shadows);
         VX.Renderer.setPost(d.bloom && d.quality !== 'baja', d.ssao && d.quality === 'alta');
-        // (0.67) la calidad automática sólo vuelve a empezar si el jugador ha tocado algo gráfico
-        // (antes cualquier ajuste, hasta el volumen, la reiniciaba y volvía a probar desde arriba)
-        const gsig = [d.quality, d.shadows, d.torchShadows, d.ssao, d.bloom, d.dust, d.groundFog, d.fpsCap, d.batterySaver, d.autoQuality].join('|');
-        if (this._gsig !== undefined && this._gsig !== gsig && VX.resetAutoQuality) VX.resetAutoQuality();
-        else if (VX.autoQ) VX.autoQ.applied = false;   // se vuelve a poner el escalón aprendido encima
-        this._gsig = gsig;
       }
       if (VX.Touch && VX.Touch.el) VX.Touch.apply();
       const hud = document.getElementById('hud');

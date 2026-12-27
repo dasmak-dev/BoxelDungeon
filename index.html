@@ -189,8 +189,15 @@
         <option value="media">Media</option>
         <option value="baja">Baja</option>
       </select>
-      <label>Calidad automática (baja si caen los FPS)</label>
+      <label>Ajuste automático (una vez: mide el aparato, deja la mejor calidad que vaya estable a 60 o 30 FPS y lo guarda)</label>
       <input type="checkbox" id="setAutoQ">
+      <label>Resolución</label>
+      <select id="setResScale">
+        <option value="1">100 %</option>
+        <option value="0.85">85 %</option>
+        <option value="0.7">70 %</option>
+        <option value="0.55">55 % (más FPS)</option>
+      </select>
       <label>Campo de visión <span id="fovVal"></span></label>
       <input type="range" id="setFov" min="60" max="100" step="1">
       <label>Sombras de la linterna</label>

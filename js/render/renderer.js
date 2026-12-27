@@ -216,6 +216,7 @@
     // móviles: pantallas pequeñas con mucha densidad; no hace falta tanta resolución
     if (document.body.classList.contains('touch') || (window.matchMedia && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches)) R.renderScale = Math.min(R.renderScale, q === 'alta' ? 1 : q === 'media' ? 0.75 : 0.55);
     if (VX.Settings && VX.Settings.data && VX.Settings.data.batterySaver) R.renderScale = Math.min(R.renderScale, 0.7);   // ahorro de batería: menos píxeles
+    if (VX.Settings && VX.Settings.data && VX.Settings.data.resScale > 0) R.renderScale *= Math.max(0.4, Math.min(1, VX.Settings.data.resScale));   // (0.68) resolución elegida (o la del ajuste automático)
     const size = q === 'alta' ? 2048 : q === 'media' ? 1024 : 512;
     R.shadowsOn = !!shadows;
     R.quality = q;

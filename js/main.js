@@ -40,90 +40,93 @@
   window.addEventListener('focus', back);
   window.addEventListener('pagehide', away);
 
-  // Calidad automática por escalones finos: si los FPS caen, se quita primero lo que menos se nota
-  // (oclusión, resplandor, polvo, niebla, sombras de antorchas…) y sólo al final se baja la
-  // resolución y el nivel de calidad. Si sobra margen durante un rato, se devuelve paso a paso.
-  const STEPS = [
-    { label: 'completa' },
-    { label: 'sin oclusión ambiental', ssao: 0 },
-    { label: 'sin resplandor', bloom: 0 },
-    { label: 'sin polvo ni niebla baja', dust: 0, gf: 0 },
-    { label: 'menos partículas', part: 0.65 },
-    { label: 'resolución 90 %', scale: 0.9 },
-    { label: 'sin sombras de antorchas', torch: 0 },
-    { label: 'resolución 80 %', scale: 0.8 },
-    { label: 'sin sombras', shadows: 0 },
-    { label: 'calidad media', q: 'media' },
-    { label: 'calidad media · 85 %', q: 'media', scale: 0.85 },
-    { label: 'calidad baja', q: 'baja' },
-  ];
-  // (0.67) en el móvil, dos escalones más de resolución antes de rendirse
+  // (0.68) AJUSTE AUTOMÁTICO, UNA SOLA VEZ. La primera partida en este aparato se mide cuántos FPS da y
+  // se va bajando la calidad hasta que va estable a 60 (o, si no llega ni en lo más bajo, a 30 con la
+  // mejor calidad que aguante 30). El resultado se escribe en los AJUSTES del jugador y se guarda; a
+  // partir de ahí no se vuelve a tocar nada: si el jugador cambia algo, se queda como él lo dejó.
+  // (Antes la calidad automática iba subiendo y bajando todo el rato, y en el móvil se notaba muchísimo.)
+  // Para repetirlo: Ajustes → Gráficos → «Ajuste automático».
   const TOUCHDEV = document.body.classList.contains('touch') || !!(VX.Audio && VX.Audio.mobile) || !!(window.matchMedia && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches);
-  if (TOUCHDEV) STEPS.push({ label: 'calidad baja · 85 %', q: 'baja', scale: 0.85 }, { label: 'calidad baja · 70 %', q: 'baja', scale: 0.7 });
-  // (0.67) Sin vaivén: antes subía al ir bien, al subir volvía a ir mal y bajaba otra vez, en bucle
-  // (en el móvil se notaba muchísimo). Ahora:
-  //  - tras cada cambio se esperan 4 s antes de medir (el propio cambio da un tirón);
-  //  - las ventanas con un tirón (cambio de sala, carga) no cuentan;
-  //  - si sube y en menos de 30 s tiene que volver a bajar, ese escalón queda como techo y cada
-  //    intento de subir espera el doble que el anterior;
-  //  - el escalón al que llega se recuerda en este aparato y la siguiente partida empieza ahí.
-  const AQ = { t: 0, frames: 0, low: 0, high: 0, step: 0, ceil: 0, wait: 0, upAt: -1e9, upFrom: -1, backoff: 1, hitch: false, clock: 0, toastAt: -1e9, applied: false };
-  const AQKEY = 'vx_autoq_' + (TOUCHDEV ? 'm' : 'd');
-  const aqSave = () => { try { localStorage.setItem(AQKEY, JSON.stringify({ step: AQ.step, ceil: AQ.ceil, v: STEPS.length })); } catch (e) { /* sin almacenamiento */ } };
-  try { const o = JSON.parse(localStorage.getItem(AQKEY) || 'null'); if (o && o.v === STEPS.length) { AQ.step = Math.max(0, Math.min(STEPS.length - 1, o.step | 0)); AQ.ceil = Math.max(0, Math.min(AQ.step, o.ceil | 0)); } } catch (e) { /* nada */ }
-  // lo que dice el escalón actual, sobre los ajustes que ha elegido el jugador
-  function applyStep(n) {
-    const S = VX.Settings.data, R = VX.Renderer;
-    const has = (k) => STEPS.slice(1, n + 1).some((s) => s[k] !== undefined);
-    const last = (k, d) => { let v = d; for (let i = 1; i <= n; i++) if (STEPS[i][k] !== undefined) v = STEPS[i][k]; return v; };
-    const order = ['baja', 'media', 'alta'];
-    const q = order[Math.min(order.indexOf(S.quality), order.indexOf(last('q', S.quality)))];
-    VX.AQoff = { dust: has('dust'), gf: has('gf'), torch: has('torch') };
-    R.setQuality(q, S.shadows && !has('shadows'));
-    R.setPost(S.bloom && !has('bloom') && q !== 'baja', S.ssao && !has('ssao') && q === 'alta');
-    if (VX.Q) VX.Q.particles *= has('part') ? 0.65 : 1;
-    const sc = last('scale', 1);
-    if (sc < 1) { R.renderScale *= sc; R.resize(); }
-    AQ.wait = 4; AQ.t = 0; AQ.frames = 0; AQ.hitch = false;
+  // escalones, de más a menos (cada uno añade lo suyo a los anteriores)
+  const STEPS = [
+    { label: 'como está' },
+    { label: 'sin oclusión ambiental', set: { ssao: false } },
+    { label: 'sin resplandor', set: { bloom: false } },
+    { label: 'sin polvo ni niebla baja', set: { dust: false, groundFog: false } },
+    { label: 'resolución 85 %', set: { resScale: 0.85 } },
+    { label: 'sin sombras de antorchas', set: { torchShadows: false } },
+    { label: 'sin sombras', set: { shadows: false } },
+    { label: 'calidad media', set: { quality: 'media', resScale: 1 } },
+    { label: 'calidad media · 85 %', set: { resScale: 0.85 } },
+    { label: 'calidad media · 70 %', set: { resScale: 0.7 } },
+    { label: 'calidad baja', set: { quality: 'baja', resScale: 1 } },
+    { label: 'calidad baja · 80 %', set: { resScale: 0.8 } },
+    { label: 'calidad baja · 65 %', set: { resScale: 0.65 } },
+  ];
+  const GFX = ['quality', 'shadows', 'torchShadows', 'ssao', 'bloom', 'dust', 'groundFog', 'resScale', 'fpsCap'];
+  const CAL = { on: false, step: 0, wait: 0, t: 0, frames: 0, hitch: false, ema: 0, fps: [], base: null, total: 0, ok: 0 };
+  VX.calib = CAL;
+  const cfgFor = (n) => { const c = { ...CAL.base }; for (let i = 1; i <= n; i++) Object.assign(c, STEPS[i].set); return c; };
+  // pone una configuración de prueba (sin guardarla hasta el final)
+  function tryCfg(c) {
+    const S = VX.Settings;
+    for (const k of GFX) S.data[k] = c[k];
+    S.apply(true);
+    CAL.wait = 2.5; CAL.t = 0; CAL.frames = 0; CAL.hitch = false;
   }
-  VX.autoQ = AQ;
-  function autoQuality(realDt) {
+  function finish(stepN, cap) {
+    const S = VX.Settings, c = cfgFor(stepN);
+    c.fpsCap = cap;
+    for (const k of GFX) S.data[k] = c[k];
+    S.data.autoQuality = false; S.data.calibrated = 1;
+    S.save(); S.apply();
+    CAL.on = false;
+    const q = { alta: 'Alta', media: 'Media', baja: 'Baja' }[c.quality] + (c.resScale < 1 ? ` · ${Math.round(c.resScale * 100)} %` : '') + (c.shadows ? '' : ' · sin sombras');
+    game.hud.toast(`Calidad ajustada: ${q} · ${cap ? cap + ' FPS' : 'sin límite de FPS'}. Se queda guardada; puedes cambiarla en Ajustes → Gráficos.`);
+  }
+  function calibrate(realDt) {
     const S = VX.Settings.data;
-    if (!S.autoQuality || game.state !== 'playing') { AQ.t = 0; AQ.frames = 0; AQ.hitch = false; return; }
-    AQ.clock += realDt;
-    if (!AQ.applied) { AQ.applied = true; if (AQ.step > 0) applyStep(AQ.step); }
-    if (AQ.wait > 0) { AQ.wait -= realDt; return; }
-    // un tirón es un fotograma mucho más largo de lo normal *para este aparato* (en uno que va a 5 FPS,
-    // 0,2 s es lo normal, no un tirón)
-    AQ.ema = AQ.ema ? AQ.ema + (Math.min(realDt, 1) - AQ.ema) * 0.05 : realDt;
-    if (realDt > 0.1 && realDt > AQ.ema * 3.5) AQ.hitch = true;
-    AQ.t += realDt; AQ.frames++;
-    if (AQ.t < 2) return;
-    const fps = AQ.frames / AQ.t, hitch = AQ.hitch;
-    AQ.t = 0; AQ.frames = 0; AQ.hitch = false;
-    if (hitch) return;   // carga o cambio de sala: no dice nada del rendimiento normal
-    const tgt = S.batterySaver ? 30 : S.fpsCap || 60;   // con límite de FPS, "ir bien" es llegar a ese límite
-    if (fps < tgt * 0.8) { AQ.low++; AQ.high = 0; } else if (fps > tgt * 0.95) { AQ.high++; AQ.low = 0; } else { AQ.low = 0; AQ.high = Math.max(0, AQ.high - 1); }
-    if (AQ.low >= 2 && AQ.step < STEPS.length - 1) {
-      const from = AQ.step;
-      AQ.step = Math.min(STEPS.length - 1, AQ.step + (fps < tgt * 0.4 ? 3 : fps < tgt * 0.6 ? 2 : 1)); AQ.low = 0; AQ.high = 0;
-      // acababa de subir y no aguanta: ese nivel es demasiado para este aparato
-      if (AQ.upFrom >= 0 && AQ.clock - AQ.upAt < 30 && from <= AQ.upFrom - 1) { AQ.ceil = Math.max(AQ.ceil, AQ.upFrom); AQ.backoff = Math.min(16, AQ.backoff * 2); }
-      AQ.upFrom = -1;
-      applyStep(AQ.step); aqSave(); AQ.wait = 2.5;   // bajando se puede volver a medir antes
-      if (AQ.clock - AQ.toastAt > 20) { AQ.toastAt = AQ.clock; game.hud.toast(`Calidad automática: ${STEPS[AQ.step].label} (${Math.round(fps)} FPS)`); }
-    } else if (AQ.step > 0 && AQ.high >= 8 * AQ.backoff) {
-      AQ.high = 0;
-      if (AQ.step - 1 < AQ.ceil) {
-        // el techo se revisa muy de vez en cuando (puede que el aparato estuviera caliente)
-        if (AQ.backoff < 16) { AQ.backoff *= 2; return; }
-        AQ.ceil = Math.max(0, AQ.ceil - 1); AQ.backoff = 4;
-      }
-      AQ.upFrom = AQ.step; AQ.upAt = AQ.clock;
-      AQ.step--; applyStep(AQ.step); aqSave();
+    if (!CAL.on) {
+      if (!S.autoQuality || game.state !== 'playing' || VX.testing) return;
+      // empieza: se parte de lo que haya (en el móvil, el preajuste de móvil) y se prueba a 60
+      CAL.on = true; CAL.step = 0; CAL.fps = []; CAL.total = 0; CAL.ok = 0; CAL.ema = 0;
+      CAL.base = {}; for (const k of GFX) CAL.base[k] = S[k];
+      if (CAL.base.resScale === undefined) CAL.base.resScale = 1;
+      CAL.base.fpsCap0 = S.fpsCap || 0; CAL.base.fpsCap = 60;
+      tryCfg(cfgFor(0));
+      game.hud.toast('Ajustando la calidad para este aparato (unos segundos)…');
+      return;
     }
+    if (game.state !== 'playing') return;   // en pausa o en un menú no se mide
+    CAL.total += realDt;
+    if (CAL.wait > 0) { CAL.wait -= realDt; return; }
+    CAL.ema = CAL.ema ? CAL.ema + (Math.min(realDt, 1) - CAL.ema) * 0.05 : realDt;
+    if (realDt > 0.1 && realDt > CAL.ema * 3.5) CAL.hitch = true;   // una carga, no el rendimiento normal
+    CAL.t += realDt; CAL.frames++;
+    if (CAL.t < 3) return;
+    const fps = CAL.frames / CAL.t, hitch = CAL.hitch;
+    CAL.t = 0; CAL.frames = 0; CAL.hitch = false;
+    if (hitch) return;
+    CAL.fps[CAL.step] = Math.max(CAL.fps[CAL.step] || 0, fps);
+    if (fps >= 56) {
+      // va a 60: se confirma con una segunda medida y se queda aquí
+      if (++CAL.ok >= 2) finish(CAL.step, TOUCHDEV ? 60 : (CAL.base.fpsCap0 ?? 60));
+      return;
+    }
+    CAL.ok = 0;
+    if (CAL.step >= STEPS.length - 1 || CAL.total > 100) {
+      // no llega a 60 ni en lo más bajo: a 30 estables, con la mejor calidad que dé al menos 34
+      let best = STEPS.length - 1;
+      for (let i = 0; i < CAL.fps.length; i++) if (CAL.fps[i] >= 34) { best = i; break; }
+      finish(best, 30);
+      return;
+    }
+    // cuanto más lejos de 60, más escalones de golpe
+    CAL.step = Math.min(STEPS.length - 1, CAL.step + (fps < 24 ? 3 : fps < 40 ? 2 : 1));
+    tryCfg(cfgFor(CAL.step));
   }
-  VX.resetAutoQuality = () => { AQ.step = 0; AQ.ceil = 0; AQ.backoff = 1; AQ.upFrom = -1; VX.AQoff = null; aqSave(); };
+  // «Ajuste automático» marcado en Ajustes: se repite en la próxima partida
+  VX.resetAutoQuality = () => { CAL.on = false; };
   // con poca batería y sin cargar, se sugiere (una vez) el modo de ahorro
   if (navigator.getBattery) navigator.getBattery().then((b) => {
     const check = () => { if (!VX.Settings.data.batterySaver && !b.charging && b.level <= 0.2 && !VX.saverHinted) { VX.saverHinted = true; game.hud.toast('Batería baja: activa «Ahorro de batería» en Ajustes → Gráficos'); } };
@@ -187,7 +190,7 @@
     const realDt = (now - last) / 1000;
     const dt = Math.min(0.05, realDt);
     last = now;
-    if (realDt < 1) autoQuality(realDt);
+    if (realDt < 1) calibrate(realDt);
     const PF = VX.perf;
     try {
       const t0 = performance.now();

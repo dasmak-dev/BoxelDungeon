@@ -90,7 +90,8 @@
       $('setCaptions').addEventListener('change', (e) => S.set('captions', e.target.checked));
       $('setReduceFlash').addEventListener('change', (e) => S.set('reduceFlash', e.target.checked));
       $('setShake').addEventListener('input', (e) => { S.set('shakeMul', +e.target.value); $('shakeVal').textContent = Math.round(+e.target.value * 100) + ' %'; });
-      $('setAutoQ').addEventListener('change', (e) => S.set('autoQuality', e.target.checked));
+      $('setAutoQ').addEventListener('change', (e) => { S.set('autoQuality', e.target.checked); if (e.target.checked) game.hud && game.hud.toast && game.hud.toast('El ajuste automático se hará al empezar a jugar.'); });
+      $('setResScale').addEventListener('change', (e) => S.set('resScale', +e.target.value));
       $('setLocator').addEventListener('change', (e) => S.set('enemyLocator', e.target.checked));
       $('setBloom').addEventListener('change', (e) => S.set('bloom', e.target.checked));
       $('setSsao').addEventListener('change', (e) => S.set('ssao', e.target.checked));
@@ -191,7 +192,7 @@
       $('setHurtFx').checked = d.hurtFx;
       $('setTorchShadows').checked = d.torchShadows;
       $('setDust').checked = d.dust; $('setGroundFog').checked = d.groundFog !== false; $('setSoundViz').checked = !!d.soundViz; $('setCaptions').checked = !!d.captions; $('setReduceFlash').checked = !!d.reduceFlash; $('setShake').value = d.shakeMul ?? 1; $('shakeVal').textContent = Math.round((d.shakeMul ?? 1) * 100) + ' %';
-      $('setAutoQ').checked = d.autoQuality;
+      $('setAutoQ').checked = d.autoQuality; { const rs = d.resScale || 1, opts = [1, 0.85, 0.7, 0.55]; const near = opts.reduce((a, b) => Math.abs(b - rs) < Math.abs(a - rs) ? b : a); $('setResScale').value = String(near); }
       $('setLocator').checked = d.enemyLocator;
       $('setBloom').checked = d.bloom;
       $('setSsao').checked = d.ssao;
