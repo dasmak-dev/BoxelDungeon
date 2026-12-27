@@ -1,16 +1,24 @@
 // Efectos de sonido sintetizados con WebAudio (no requiere archivos).
 (function () {
   const A = { ctx: null, master: null, sfx: null, enabled: true, noiseBuf: null, volume: 0.8 };
+  A.mobile = /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
   A.init = function () {
     if (A.ctx) { if (A.ctx.state === 'suspended') A.ctx.resume(); return; }
     try {
-      A.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      // (0.67) en el móvil, búferes algo más grandes ('balanced'): con 'interactive' el hilo de audio
+      // no llegaba a tiempo cuando la partida iba cargada y la música se entrecortaba («se petaba»)
+      try { A.ctx = new (window.AudioContext || window.webkitAudioContext)(A.mobile ? { latencyHint: 'balanced' } : undefined); }
+      catch (e) { A.ctx = new (window.AudioContext || window.webkitAudioContext)(); }
       A.master = A.ctx.createGain();
       // arranca en silencio y sube poco a poco: al entrar o recargar no puede sonar un golpe fuerte
       A.master.gain.value = 0;
       A.master.gain.setTargetAtTime(A.hidden ? 0 : 0.9 * (A.masterVol ?? 1), A.ctx.currentTime + 0.15, 0.45);
-      A.master.connect(A.ctx.destination);
+      // (0.67) limitador al final: la suma de música y efectos ya no satura (en el altavoz del móvil
+      // se oía rota cuando había muchos disparos a la vez)
+      A.limiter = A.ctx.createDynamicsCompressor();
+      A.limiter.threshold.value = -6; A.limiter.knee.value = 4; A.limiter.ratio.value = 12; A.limiter.attack.value = 0.003; A.limiter.release.value = 0.2;
+      A.master.connect(A.limiter); A.limiter.connect(A.ctx.destination);
       A.sfx = A.ctx.createGain();
       A.sfx.gain.value = A.volume * 0.5;
       A.sfx.connect(A.master);
@@ -26,8 +34,9 @@
         }
         return b;
       };
-      A.revSmall = A.ctx.createConvolver(); A.revSmall.buffer = ir(0.7, 3.2);
-      A.revLarge = A.ctx.createConvolver(); A.revLarge.buffer = ir(2.8, 2.2);
+      // (0.67) en el móvil, colas de eco más cortas: la convolución larga es lo que más gasta del audio
+      A.revSmall = A.ctx.createConvolver(); A.revSmall.buffer = ir(A.mobile ? 0.45 : 0.7, 3.2);
+      A.revLarge = A.ctx.createConvolver(); A.revLarge.buffer = ir(A.mobile ? 1.3 : 2.8, 2.2);
       A.revSmallG = A.ctx.createGain(); A.revLargeG = A.ctx.createGain();
       A.revSmallG.gain.value = 0.18; A.revLargeG.gain.value = 0.05;
       const pre = A.ctx.createBiquadFilter(); pre.type = 'lowpass'; pre.frequency.value = 3200;
@@ -65,6 +74,7 @@
   A.at = (x, y, z, fn, ref, tag) => {
     // indicadores visuales de sonido (accesibilidad): avisa al HUD de dónde viene
     if (VX.Settings && VX.Settings.data.soundViz && VX.game && VX.game.hud && VX.game.hud.soundAt) VX.game.hud.soundAt(x, z, tag || A.vizTag || 'sound');
+    if (VX.Settings && VX.Settings.data.captions && VX.game && VX.game.hud && VX.game.hud.caption && (tag || A.vizTag)) VX.game.hud.caption(tag || A.vizTag, x, y, z);
     const s = src3, c = chain3, en = A.enemyCtx;
     A.source(x, y, z, ref);
     if (tag === 'enemy') A.enemyCtx = true;
@@ -88,7 +98,7 @@
     if (d > 75) { chain3 = false; return chain3; }   // demasiado lejos: no se oye
     const pn = A.ctx.createPanner();
     const q = VX.Settings && VX.Settings.data && VX.Settings.data.quality;
-    pn.panningModel = q === 'baja' ? 'equalpower' : 'HRTF';
+    pn.panningModel = q === 'baja' || A.mobile ? 'equalpower' : 'HRTF';   // (0.67) HRTF es muy caro en el móvil
     pn.distanceModel = 'inverse'; pn.refDistance = S.ref; pn.rolloffFactor = 1.15; pn.maxDistance = 90;
     if (pn.positionX) { pn.positionX.value = S.x; pn.positionY.value = S.y; pn.positionZ.value = S.z; } else pn.setPosition(S.x, S.y, S.z);
     // pared en medio: cuanto más muro (o una puerta cerrada, otra sala) hay entre medias, más apagado y lejano suena
@@ -210,7 +220,7 @@
   // límite de sonidos a la vez (0.52): en un tiroteo grande se acumulaban cientos de nodos de audio
   // y el móvil se ahogaba. Si ya suenan demasiados, los nuevos (los más pequeños) se saltan.
   A.voices = 0;
-  A.maxVoices = /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent) ? 48 : 96;
+  A.maxVoices = A.mobile ? 40 : 96;
   A.voice = (node) => { if (A.voices >= A.maxVoices) return false; A.voices++; node.onended = () => { A.voices--; }; return true; };
   A._tone = tone; A._noise = noise;
   A.setVolume = (v) => { A.volume = v; if (A.sfx) A.sfx.gain.value = v * 0.5; };
@@ -333,6 +343,7 @@
   };
   A.slam = () => { tone(45, 0.8, 'sine', 0.6, 25); noise(0.7, 0.5, 250); };
   A.crumble = () => { noise(0.3, 0.18, 900, 'lowpass'); };
+  A.puff = () => { noise(0.18, 0.05, 900, 'bandpass', 0, 0.7); };   // (0.67) una vela que se apaga de un soplo
   // Pasos según el suelo que pisas
   A.step = (surf = 'stone') => {
     const r = Math.random();
@@ -348,7 +359,24 @@
   };
 
   // pisada de un zombi (más fuerte que la del jugador: se oye venir entre la niebla)
-  A.zstep = () => { const r = Math.random(); noise(0.08, 0.16, 220 + r * 90, 'lowpass', 0, 0.8); noise(0.04, 0.05, 1400 + r * 500, 'bandpass', 0.01, 2); };
+  // (0.67) y según lo que pisa: madera hueca, chapoteo en el agua, chasquido de huesos, metal que resuena
+  A.zstep = (surf) => {
+    const r = Math.random();
+    switch (surf) {
+      case 'wood': tone(105 + r * 30, 0.09, 'triangle', 0.09, 70); noise(0.06, 0.07, 700, 'bandpass', 0, 1.6); break;
+      case 'water': noise(0.16, 0.13, 1100 + r * 500, 'bandpass', 0, 1.2); noise(0.1, 0.05, 3200, 'highpass', 0.03, 1); break;
+      case 'metal': tone(240 + r * 60, 0.16, 'square', 0.03, 200); noise(0.05, 0.06, 2200, 'bandpass', 0, 3); break;
+      case 'bone': for (let i = 0; i < 2; i++) noise(0.03, 0.08, 3200, 'highpass', i * 0.02, 1); noise(0.06, 0.1, 260, 'lowpass', 0, 0.8); break;
+      case 'dirt': noise(0.1, 0.15, 200 + r * 60, 'lowpass', 0, 0.7); break;
+      default: noise(0.08, 0.16, 220 + r * 90, 'lowpass', 0, 0.8); noise(0.04, 0.05, 1400 + r * 500, 'bandpass', 0.01, 2);
+    }
+  };
+  // (0.67) el Reptante, arrastrándose por la pared o el techo: uñas que rascan y el cuerpo que roza
+  A.crawl = () => {
+    const r = Math.random();
+    for (let i = 0; i < 3; i++) noise(0.035, 0.07, 2600 + r * 1800, 'bandpass', i * 0.045 + Math.random() * 0.02, 4);
+    noise(0.22, 0.06, 420 + r * 120, 'lowpass', 0.02, 0.8);
+  };
 
   // Tamaño de la sala → cuánta reverberación (m³ aproximados)
   A.setRoom = (vol) => {

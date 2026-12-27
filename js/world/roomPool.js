@@ -124,7 +124,7 @@
         for (const c of hi) {
           const [ux, uz] = c.split(',').map(Number);
           for (let x = ux * 2; x < ux * 2 + 2; x++) for (let z = uz * 2; z < uz * 2 + 2; z++)
-            for (let y = 0; y < H; y++) if (!r.get(x, y, z)) r.set(x, y, z, y === H - 1 ? top : (posts && (ux + uz) % 4 !== 0 && y < H - 2) ? 0 : body);
+            for (let y = 0; y < H; y++) if (!r.get(x, y, z)) r.set(x, y, z, y === H - 1 ? top : (posts && !(ux % 4 === 0 && uz % 4 === 0) && y < H - 2) ? 0 : body);   // (0.67) pilares sueltos cada 2 m (en diagonal formaban muros)
         }
         for (const s of st) stairsUp(r, s[0], s[1], s[2], s[3], H, s[4], top);
         if (!withRail) return;
@@ -534,6 +534,9 @@
         }
         for (let i = 0; i < 4; i++) r.queue('table', r.uX(M.randInt(4, r.w - 6)), r.uZ(M.randInt(5, r.d - 6)), {});
         for (let i = 0; i < 6; i++) r.queue('candles', r.uX(M.randInt(4, r.w - 5)), r.uZ(M.randInt(5, r.d - 6)), {});
+        // (0.67) velas que alumbran (y se apagan con la corriente) y haces de luz que caen de las grietas del techo
+        r.candleLit = true;
+        for (let i = 0; i < 2; i++) addShaft(r, M.randInt(8, r.w - 9), M.randInt(10, r.d - 11));
       },
     },
     {
@@ -733,8 +736,8 @@
         const z0 = Math.round(r.d * 0.6), H = 8;
         const L = levels(r);
         L.rect(3, z0, r.w - 4, r.d - 4);
-        L.stairs(Math.round(r.w * 0.2) - 1, z0 - 4, Math.round(r.w * 0.2) + 1, z0 - 1, 'zp');
-        L.stairs(Math.round(r.w * 0.8) - 1, z0 - 4, Math.round(r.w * 0.8) + 1, z0 - 1, 'zp');
+        L.stairs(Math.round(r.w * 0.2) - 2, z0 - 4, Math.round(r.w * 0.2) + 2, z0 - 1, 'zp');
+        L.stairs(Math.round(r.w * 0.8) - 2, z0 - 4, Math.round(r.w * 0.8) + 2, z0 - 1, 'zp');
         L.build(H, BL().BRICK, BL().STONE, BL().STONE, true);
         hiBrazier(r, Math.round(r.w * 0.35), z0 + 2, H); hiBrazier(r, Math.round(r.w * 0.65) - 2, z0 + 2, H);
         for (let i = 0; i < 3; i++) r.queue(M.choice(['urn', 'bones', 'rubble']), r.uX(M.randInt(5, r.w - 6)), r.uZ(M.randInt(z0 + 3, r.d - 6)), {});
@@ -745,14 +748,15 @@
     {
       name: 'Depósito elevado', w: [48, 56], d: [50, 60], h: 13,
       build(r) {
-        // dos andenes laterales unidos por una pasarela de ladrillo que cruza la sala
-        const H = 8, cz = Math.round(r.d / 2);
+        // dos andenes laterales unidos por una pasarela de ladrillo que cruza la sala.
+        // (0.67) Sobre pilares: antes eran macizos y partían la sala en dos (no se llegaba a la puerta del fondo)
+        const H = 10, cz = Math.round(r.d / 2);
         const L = levels(r);
         L.rect(3, 9, 12, r.d - 10); L.rect(r.w - 13, 9, r.w - 4, r.d - 10);
         L.rect(13, cz - 1, r.w - 14, cz + 1);
-        L.stairs(5, 5, 9, 8, 'zp'); L.stairs(r.w - 10, r.d - 9, r.w - 6, r.d - 6, 'zn');
-        L.stairs(Math.round(r.w / 2) - 1, cz - 6, Math.round(r.w / 2) + 1, cz - 2, 'zp');
-        L.build(H, BL().BRICK, BL().STONE, BL().IRON, true);
+        L.stairs(5, 4, 9, 8, 'zp'); L.stairs(r.w - 10, r.d - 9, r.w - 6, r.d - 5, 'zn');
+        L.stairs(Math.round(r.w / 2) - 2, cz - 7, Math.round(r.w / 2) + 2, cz - 2, 'zp');
+        L.build(H, BL().BRICK, BL().STONE, BL().IRON, true, true);
         r.features.push({ kind: 'light', x: r.uX(r.w / 2), y: H * 0.25 + 1.6, z: r.uZ(cz), r: 9, c: [0.6, 1, 0.5] });
         scatterBarrels(r, 3, 0.5);
       },
@@ -783,8 +787,8 @@
         const L = levels(r);
         L.rect(cx - 6, cz - 6, cx + 5, cz + 5);
         L.rect(cx - 1, cz + 6, cx + 1, r.d - 9); L.rect(cx - 8, r.d - 8, cx + 7, r.d - 4);
-        L.stairs(cx - 1, cz - 10, cx + 1, cz - 7, 'zp');
-        L.stairs(cx - 10, cz - 1, cx - 7, cz + 1, 'xp'); L.stairs(cx + 6, cz - 1, cx + 9, cz + 1, 'xn');
+        L.stairs(cx - 2, cz - 10, cx + 2, cz - 7, 'zp');
+        L.stairs(cx - 10, cz - 2, cx - 7, cz + 2, 'xp'); L.stairs(cx + 6, cz - 2, cx + 9, cz + 2, 'xn');
         L.build(H, BL().METAL, BL().METAL, BL().IRON, true);
         r.features.push({ kind: 'light', x: r.uX(cx), y: H * 0.25 + 1.4, z: r.uZ(cz), r: 10, c: [1.4, 0.55, 0.15] });
         hiBrazier(r, cx - 1, r.d - 7, H);
@@ -833,11 +837,17 @@
         for (let ux = X0 + 5; ux < X1; ux += 6) { fillC(r, ux, Z0 - 1, ux, Z0 - 1, 0, Y - 2, T.STONE); fillC(r, ux, Z1 + 1, ux, Z1 + 1, 0, Y - 2, T.STONE); }
         for (let ux = 3; ux <= r.w - 4; ux += 4) for (let uz = 3; uz <= r.d - 4; uz++) if (!inAtrium(ux, uz)) for (let x = ux * 2; x < ux * 2 + 2; x++) for (let z = uz * 2; z < uz * 2 + 2; z++) if (!r.get(x, Y - 3, z) && !r.isReservedU(ux, uz)) r.set(x, Y - 3, z, T.WOOD);
         // escaleras: la de la izquierda sube hacia el fondo, la de la derecha hacia la entrada
-        stairsUp(r, X0, Z1 - 7, X0 + 2, Z1, Y, 'zp', T.PLANK);
-        stairsUp(r, X1 - 2, Z0, X1, Z0 + 7, Y, 'zn', T.PLANK);
+        // (0.67) 2 m de ancho (antes 1,5) y con murete en el lado del patio: no se cae nadie de lado
+        stairsUp(r, X0, Z1 - 7, X0 + 3, Z1, Y, 'zp', T.PLANK);
+        stairsUp(r, X1 - 3, Z0, X1, Z0 + 7, Y, 'zn', T.PLANK);
+        stairWall(r, X0 + 4, Z1 - 7, Z1, Y, 'zp', T.WOOD);
+        stairWall(r, X1 - 4, Z0, Z0 + 7, Y, 'zn', T.WOOD);
+        // y por el otro lado (bajo la galería), sólo hasta el forjado: arriba se sigue pudiendo salir de lado
+        stairWall(r, X0 - 1, Z1 - 7, Z1, Y, 'zp', T.WOOD, Y - 2);
+        stairWall(r, X1 + 1, Z0, Z0 + 7, Y, 'zn', T.WOOD, Y - 2);
         // barandillas del patio y del puente (con huecos donde llegan las escaleras y el puente)
         const gap = (ux, uz) => (Math.abs(uz - cz) <= 2) || (ux === X0 - 1 && uz >= Z1 - 7) || (ux === X1 + 1 && uz <= Z0 + 7) ||
-          (uz === Z1 + 1 && ux <= X0 + 2) || (uz === Z0 - 1 && ux >= X1 - 2);
+          (uz === Z1 + 1 && ux <= X0 + 3) || (uz === Z0 - 1 && ux >= X1 - 3);
         for (let uz = Z0; uz <= Z1; uz++) { if (!gap(X0 - 1, uz)) railU(r, X0 - 1, uz, 1, 0, Y, T.WOOD, T.PLANK); if (!gap(X1 + 1, uz)) railU(r, X1 + 1, uz, -1, 0, Y, T.WOOD, T.PLANK); }
         for (let ux = X0; ux <= X1; ux++) { if (!gap(ux, Z0 - 1)) railU(r, ux, Z0 - 1, 0, 1, Y, T.WOOD, T.PLANK); if (!gap(ux, Z1 + 1)) railU(r, ux, Z1 + 1, 0, -1, Y, T.WOOD, T.PLANK); }
         for (let ux = X0; ux <= X1; ux++) { railU(r, ux, cz - 2, 0, -1, Y, T.WOOD, T.PLANK); railU(r, ux, cz + 2, 0, 1, Y, T.WOOD, T.PLANK); }
@@ -860,79 +870,12 @@
         r.features.push({ kind: 'light', x: r.uX(5), y: Y * VX.S + 1.2, z: r.uZ(cz), r: 8, c: [1, 0.6, 0.25] });
         r.features.push({ kind: 'light', x: r.uX(r.w - 6), y: Y * VX.S + 1.2, z: r.uZ(cz), r: 8, c: [1, 0.6, 0.25] });
         r.features.push({ kind: 'light', x: r.uX(cx), y: 1.2, z: r.uZ(Z0 + 2), r: 8, c: [1, 0.55, 0.2] });
+        // (0.67) velas vivas y luz de luna que entra por el lucernario y cae en el patio
+        r.candleLit = true;
+        addShaft(r, cx - 4, cz - 5); addShaft(r, cx + 4, cz + 4);
       },
     },
-    {
-      name: 'Casa abandonada', w: [60, 66], d: [62, 70], h: 17,
-      build(r) {
-        // una casa de dos plantas en medio de la sala: puerta delantera abierta, la de atrás atrancada,
-        // ventanas tapiadas con tablones, escalera por dentro, balcón, el techo medio hundido y un
-        // agujero en el suelo de arriba. Si te encierras arriba, echan las tablas abajo
-        const T = BL(), Y = 14, M_ = M;
-        const hw = 24, hd = 18, HX0 = Math.round(r.w / 2 - hw / 2), HX1 = HX0 + hw - 1, HZ0 = Math.round(r.d / 2 - hd / 2) + 1, HZ1 = HZ0 + hd - 1;
-        const cx = Math.round((HX0 + HX1) / 2), mid = HZ0 + 9;
-        // muros: zócalo de piedra, tablones; la planta de arriba sigue el mismo perímetro
-        for (const [a0, b0, a1, b1] of [[HX0, HZ0, HX1, HZ0], [HX0, HZ1, HX1, HZ1], [HX0, HZ0, HX0, HZ1], [HX1, HZ0, HX1, HZ1]]) {
-          fillC(r, a0, b0, a1, b1, 0, 2, T.STONE);
-          fillC(r, a0, b0, a1, b1, 2, Y + 10, T.PLANK);
-        }
-        // forjado de la planta de arriba (con el hueco de la escalera y un agujero hundido)
-        fillC(r, HX0 + 1, HZ0 + 1, HX1 - 1, HZ1 - 1, Y - 2, Y, T.PLANK);
-        const SX0 = HX1 - 8, SX1 = HX1 - 1, SZ0 = HZ1 - 3, SZ1 = HZ1 - 1;   // escalera (en la cocina, contra la pared del fondo; sube hacia la derecha)
-        fillC(r, SX0, SZ0, SX1, SZ1, Y - 2, Y, 0);
-        fillC(r, HX0 + 3, HZ0 + 3, HX0 + 5, HZ0 + 5, Y - 2, Y, 0);           // el suelo hundido
-        // tabique entre el salón (delante) y la cocina (detrás), abajo y arriba, con sus puertas
-        fillC(r, HX0 + 1, mid, HX1 - 1, mid, 0, Y - 2, T.PLANK);
-        fillC(r, HX0 + 1, mid, HX1 - 1, mid, Y, Y + 10, T.PLANK);
-        fillC(r, HX0 + 5, mid, HX0 + 6, mid, 0, 9, 0); fillC(r, cx + 2, mid, cx + 3, mid, Y, Y + 9, 0);
-        stairsUp(r, SX0, SZ0, SX1, SZ1, Y, 'xp', T.WOOD);
-        for (let ux = SX0; ux <= SX1 - 2; ux++) railU(r, ux, SZ0 - 1, 0, 1, Y, T.WOOD, T.PLANK);   // barandilla del hueco
-        for (let ux = HX0 + 3; ux <= HX0 + 5; ux++) { r.set(ux * 2, Y, (HZ0 + 2) * 2 + 1, T.WOOD); }  // tablas sueltas junto al agujero
-        // puerta delantera abierta; la trasera, atrancada con madera (se puede romper)
-        fillC(r, cx - 1, HZ0, cx, HZ0, 0, 9, 0);
-        fillC(r, cx - 1, HZ1, cx, HZ1, 0, 9, T.WOOD);
-        // ventanas: abajo, unas abiertas y otras tapiadas con tablones; arriba, abiertas
-        const win = (ux, uz, y0, boarded) => {
-          fillC(r, ux, uz, ux + 1, uz, y0, y0 + 5, 0);
-          if (boarded) for (const yy of [y0 + 1, y0 + 3]) fillC(r, ux, uz, ux + 1, uz, yy, yy + 1, T.WOOD);
-        };
-        const winX = (ux, uz, y0, boarded) => {
-          fillC(r, ux, uz, ux, uz + 1, y0, y0 + 5, 0);
-          if (boarded) for (const yy of [y0 + 1, y0 + 3]) fillC(r, ux, uz, ux, uz + 1, yy, yy + 1, T.WOOD);
-        };
-        win(HX0 + 4, HZ0, 4, Math.random() < 0.6); win(HX1 - 5, HZ0, 4, Math.random() < 0.6);
-        win(HX0 + 4, HZ1, 4, true); winX(HX0, HZ0 + 4, 4, true); winX(HX1, HZ0 + 4, 4, Math.random() < 0.5); winX(HX0, HZ1 - 5, 4, Math.random() < 0.5);
-        win(HX0 + 4, HZ0, Y + 3, false); win(HX1 - 5, HZ0, Y + 3, false); winX(HX0, HZ0 + 4, Y + 3, false); winX(HX1, HZ1 - 5, Y + 3, false); win(HX0 + 8, HZ1, Y + 3, false);
-        // balcón delantero con su puerta, barandilla y dos postes
-        fillC(r, cx - 4, HZ0 - 4, cx + 3, HZ0 - 1, Y - 2, Y, T.PLANK);
-        fillC(r, cx - 1, HZ0, cx, HZ0, Y, Y + 9, 0);
-        for (let ux = cx - 4; ux <= cx + 3; ux++) railU(r, ux, HZ0 - 4, 0, -1, Y, T.WOOD, T.PLANK);
-        for (let uz = HZ0 - 4; uz <= HZ0 - 1; uz++) { railU(r, cx - 4, uz, -1, 0, Y, T.WOOD, T.PLANK); railU(r, cx + 3, uz, 1, 0, Y, T.WOOD, T.PLANK); }
-        fillC(r, cx - 4, HZ0 - 4, cx - 4, HZ0 - 4, 0, Y - 2, T.WOOD); fillC(r, cx + 3, HZ0 - 4, cx + 3, HZ0 - 4, 0, Y - 2, T.WOOD);
-        // tejado: sólo la mitad de atrás sigue en pie; la de delante se ha hundido (escombros arriba)
-        fillC(r, HX0, mid, HX1, HZ1, Y + 10, Y + 12, T.PLANK);
-        for (let ux = HX0; ux <= HX1; ux += 3) fillC(r, ux, HZ0, ux, mid - 1, Y + 10, Y + 11, T.WOOD);   // vigas al aire
-        // un montón de escombros por fuera, junto a la pared de atrás: por ahí se puede trepar
-        for (let i = 0; i < 4; i++) fillC(r, HX0 + 2 + i, HZ1 + 1, HX0 + 3 + i, HZ1 + 2, 0, 3 + i * 2, T.TERRAIN, false, true);
-        // dentro: salón con chimenea y cocina con mesa; arriba, dos cuartos con paja y un cofre
-        const in_ = (ux, uz) => [r.uX(ux) + 0.25, r.uZ(uz) + 0.25];
-        { const [x, z] = in_(HX0 + 2, HZ0 + 6); r.queue('fireplace', x, z, { rot: 1, margin: 1 }); r.features.push({ kind: 'light', x, y: 0.6, z, r: 7, c: [1.2, 0.55, 0.18] }); }
-        { const [x, z] = in_(cx - 3, mid + 4); r.queue('table', x, z, { rot: 0, margin: 1 }); r.queue('candles', x, z, { onTop: true, margin: 1 }); r.queue('chair', x - 1.2, z, { rot: 1, margin: 1 }); r.queue('chair', x + 1.2, z, { rot: 3, margin: 1 }); }
-        { const [x, z] = in_(HX0 + 3, HZ1 - 2); r.queue('shelf', x, z, { rot: 0, margin: 1 }); }
-        for (let i = 0; i < 2; i++) { const [x, z] = in_(M_.randInt(HX0 + 8, HX1 - 6), M_.randInt(HZ0 + 2, mid - 2)); r.queue(M_.choice(['chair', 'crate', 'rubble']), x, z, { margin: 1 }); }
-        upQ(r, 'straw', HX0 + 3, mid + 3, Y); upQ(r, 'straw', HX1 - 7, HZ0 + 3, Y); upQ(r, 'chest', HX0 + 2, HZ1 - 2, Y, { rot: 0 });
-        upQ(r, 'rubble', cx + 2, HZ0 + 3, Y); upQ(r, 'rubble', cx - 6, HZ0 + 6, Y); upQ(r, 'candles', HX1 - 3, HZ0 + 6, Y);
-        r.features.push({ kind: 'light', x: r.uX(HX1 - 3), y: Y * VX.S + 1, z: r.uZ(HZ0 + 6), r: 7, c: [1, 0.6, 0.25] });
-        r.features.push({ kind: 'light', x: r.uX(HX0 + 4), y: Y * VX.S + 1, z: r.uZ(mid + 4), r: 6, c: [0.9, 0.55, 0.25] });
-        // el jardín: valla rota, árboles secos, tumbas
-        for (let ux = HX0 - 6; ux <= HX1 + 6; ux += 2) for (const uz of [HZ0 - 8, HZ1 + 6]) if (Math.random() < 0.75 && Math.abs(ux - cx) > 3) fillC(r, ux, uz, ux, uz, 0, 4, T.WOOD, false, true);
-        for (let uz = HZ0 - 8; uz <= HZ1 + 6; uz += 2) for (const ux of [HX0 - 6, HX1 + 6]) if (Math.random() < 0.75) fillC(r, ux, uz, ux, uz, 0, 4, T.WOOD, false, true);
-        for (let i = 0; i < 3; i++) r.queue('tree', r.uX(M_.choice([M_.randInt(5, HX0 - 9), M_.randInt(HX1 + 9, r.w - 6)])), r.uZ(M_.randInt(8, r.d - 9)), { margin: 3 });
-        for (let i = 0; i < 4; i++) r.queue('tomb', r.uX(M_.randInt(HX1 + 8, r.w - 6)), r.uZ(M_.randInt(HZ0, HZ1)), { rot: 0, margin: 2 });
-        for (let i = 0; i < 2; i++) r.queue('barricade', r.uX(M_.randInt(6, r.w - 7)), r.uZ(M_.randInt(HZ1 + 8, r.d - 8)), { margin: 2 });
-        r.features.push({ kind: 'light', x: r.uX(cx), y: 2.2, z: r.uZ(HZ0 - 6), r: 9, c: [0.55, 0.6, 0.9] });
-      },
-    },
+    // (0.67) la «Casa abandonada» se ha quitado: mejor salas abiertas con obstáculos
 
     // ================= Minas =================
     {
@@ -1051,7 +994,7 @@
           V.set(cx + dx, y, cz + dz, d > R - 1.3 || y === 8 ? B.STEEL : (y >= 13 ? B.EMBER : 0));
         }
         r.features.push({ kind: 'light', x: r.worldX(cx), y: 4, z: r.worldZ(cz), r: 14, c: [1.6, 0.6, 0.15] });
-        r.addSpikes(4, Math.floor(r.d / 2) + 7, r.w - 5, Math.floor(r.d / 2) + 8, 'lava');
+        r.addSpikes(9, Math.floor(r.d / 2) + 7, r.w - 10, Math.floor(r.d / 2) + 8, 'lava');   // (0.67) con paso por los lados: antes partía la sala en dos
         for (const [x, z] of [[8, 10], [r.W - 11, 10], [8, r.D - 13], [r.W - 11, r.D - 13]]) for (let y = 0; y < r.ceilBase; y++) for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) V.set(x + a, y, z + b, a === 1 && b === 1 && y > 2 ? 0 : B.BRICK);
         for (let i = 0; i < 6; i++) { const x = M.randInt(8, r.W - 12), z = M.randInt(8, r.D - 10); for (let k = 0; k < 3; k++) for (let a = 0; a < 3; a++) V.set(x + a, k, z + (k & 1), B.CGOLD); }
         for (let i = 0; i < 4; i++) { const [x, z] = [r.uX(M.randInt(5, r.w - 6)), r.uZ(M.randInt(6, r.d - 7))]; r.queue('anvil', x, z, { rot: M.randInt(0, 3) }); }
@@ -1359,7 +1302,7 @@
     'Muralla': [0, 5], 'Depósito elevado': [1], 'Andamios': [2], 'Altos hornos': [3], 'Terrazas': [4],
     'Galería minera': [2], 'Veta de cristal': [2, 5], 'Bosque de hongos': [4], 'Cueva de esporas': [4], 'Santuario del vacío': [5],
     'El gran árbol': [0, 1, 2, 4, 5],
-    'Gran biblioteca': [0, 1, 5], 'Casa abandonada': [0, 1, 2, 4],
+    'Gran biblioteca': [0, 1, 5],
     'Osario': [0], 'Colector': [1], 'Pozo de extracción': [2], 'Fundición': [3], 'Setas gigantes': [4], 'Monolitos': [5],
     'Catacumbas': [0], 'Aljibe': [1], 'Derrumbe': [2], 'Sala de calderas': [3], 'Raíces del abismo': [4], 'La fractura': [5],
   };
@@ -1654,7 +1597,22 @@
   // Mucho más grandes que las normales (unos 40×45 m), con varias alturas. Salen pocas veces
   // (≈6 % de las salas normales desde el piso 2) y traen más zombis y más oleadas.
   // escalera en vóxeles (cada peldaño 1 vóxel = 25 cm) de ux0..ux1 × uz0..uz1 subiendo hacia dir
+  // (0.67) Haz de luz que entra por una grieta del techo y cae en diagonal hasta (ux, uz) en el suelo
+  function addShaft(r, ux, uz) {
+    const ang = Math.random() * Math.PI * 2, lean = 1.2 + Math.random() * 0.8;
+    const x1 = r.uX(ux), z1 = r.uZ(uz), top = r.ceilBase * VX.S - 0.15;
+    r.features.push({ kind: 'shaft', x0: x1 + Math.cos(ang) * lean, y0: top, z0: z1 + Math.sin(ang) * lean, x1, y1: 0.02, z1, w: 0.55 + Math.random() * 0.25, ph: Math.random() * 10 });
+    r.features.push({ kind: 'light', x: x1, y: 0.6, z: z1, r: 4.5, c: [0.32, 0.4, 0.62], shaftLit: true });
+  }
+  // (0.67) murete a un lado de una escalera que sube a lo largo de z (sigue la altura de los peldaños)
+  function stairWall(r, ux, uz0, uz1, H, dir, t, cap) {
+    for (let z = uz0 * 2; z < uz1 * 2 + 2; z++) {
+      const k = dir === 'zp' ? z - uz0 * 2 : uz1 * 2 + 1 - z, top = Math.min(cap === undefined ? H + 3 : cap, k + 4);
+      for (let x = ux * 2; x < ux * 2 + 2; x++) for (let y = 0; y < top; y++) if (r.inBounds(x, y, z) && !r.get(x, y, z)) r.set(x, y, z, t);
+    }
+  }
   function stairsUp(r, ux0, uz0, ux1, uz1, H, dir, t) {
+    r.hasFloors = true;   // (0.67) la sala tiene pisos de verdad: la revisión los une si se quedan sueltos
     for (let ux = ux0; ux <= ux1; ux++) for (let uz = uz0; uz <= uz1; uz++) {
       if (r.isReservedU(ux, uz)) continue;
       for (let x = ux * 2; x < ux * 2 + 2; x++) for (let z = uz * 2; z < uz * 2 + 2; z++) {

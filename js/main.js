@@ -57,7 +57,20 @@
     { label: 'calidad media · 85 %', q: 'media', scale: 0.85 },
     { label: 'calidad baja', q: 'baja' },
   ];
-  const AQ = { t: 0, frames: 0, low: 0, high: 0, step: 0 };
+  // (0.67) en el móvil, dos escalones más de resolución antes de rendirse
+  const TOUCHDEV = document.body.classList.contains('touch') || !!(VX.Audio && VX.Audio.mobile) || !!(window.matchMedia && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches);
+  if (TOUCHDEV) STEPS.push({ label: 'calidad baja · 85 %', q: 'baja', scale: 0.85 }, { label: 'calidad baja · 70 %', q: 'baja', scale: 0.7 });
+  // (0.67) Sin vaivén: antes subía al ir bien, al subir volvía a ir mal y bajaba otra vez, en bucle
+  // (en el móvil se notaba muchísimo). Ahora:
+  //  - tras cada cambio se esperan 4 s antes de medir (el propio cambio da un tirón);
+  //  - las ventanas con un tirón (cambio de sala, carga) no cuentan;
+  //  - si sube y en menos de 30 s tiene que volver a bajar, ese escalón queda como techo y cada
+  //    intento de subir espera el doble que el anterior;
+  //  - el escalón al que llega se recuerda en este aparato y la siguiente partida empieza ahí.
+  const AQ = { t: 0, frames: 0, low: 0, high: 0, step: 0, ceil: 0, wait: 0, upAt: -1e9, upFrom: -1, backoff: 1, hitch: false, clock: 0, toastAt: -1e9, applied: false };
+  const AQKEY = 'vx_autoq_' + (TOUCHDEV ? 'm' : 'd');
+  const aqSave = () => { try { localStorage.setItem(AQKEY, JSON.stringify({ step: AQ.step, ceil: AQ.ceil, v: STEPS.length })); } catch (e) { /* sin almacenamiento */ } };
+  try { const o = JSON.parse(localStorage.getItem(AQKEY) || 'null'); if (o && o.v === STEPS.length) { AQ.step = Math.max(0, Math.min(STEPS.length - 1, o.step | 0)); AQ.ceil = Math.max(0, Math.min(AQ.step, o.ceil | 0)); } } catch (e) { /* nada */ }
   // lo que dice el escalón actual, sobre los ajustes que ha elegido el jugador
   function applyStep(n) {
     const S = VX.Settings.data, R = VX.Renderer;
@@ -71,27 +84,46 @@
     if (VX.Q) VX.Q.particles *= has('part') ? 0.65 : 1;
     const sc = last('scale', 1);
     if (sc < 1) { R.renderScale *= sc; R.resize(); }
+    AQ.wait = 4; AQ.t = 0; AQ.frames = 0; AQ.hitch = false;
   }
+  VX.autoQ = AQ;
   function autoQuality(realDt) {
     const S = VX.Settings.data;
-    if (!S.autoQuality || game.state !== 'playing') { AQ.t = 0; AQ.frames = 0; return; }
+    if (!S.autoQuality || game.state !== 'playing') { AQ.t = 0; AQ.frames = 0; AQ.hitch = false; return; }
+    AQ.clock += realDt;
+    if (!AQ.applied) { AQ.applied = true; if (AQ.step > 0) applyStep(AQ.step); }
+    if (AQ.wait > 0) { AQ.wait -= realDt; return; }
+    // un tirón es un fotograma mucho más largo de lo normal *para este aparato* (en uno que va a 5 FPS,
+    // 0,2 s es lo normal, no un tirón)
+    AQ.ema = AQ.ema ? AQ.ema + (Math.min(realDt, 1) - AQ.ema) * 0.05 : realDt;
+    if (realDt > 0.1 && realDt > AQ.ema * 3.5) AQ.hitch = true;
     AQ.t += realDt; AQ.frames++;
-    if (AQ.t < 1.5) return;
-    const fps = AQ.frames / AQ.t;
-    AQ.t = 0; AQ.frames = 0;
+    if (AQ.t < 2) return;
+    const fps = AQ.frames / AQ.t, hitch = AQ.hitch;
+    AQ.t = 0; AQ.frames = 0; AQ.hitch = false;
+    if (hitch) return;   // carga o cambio de sala: no dice nada del rendimiento normal
     const tgt = S.batterySaver ? 30 : S.fpsCap || 60;   // con límite de FPS, "ir bien" es llegar a ese límite
-    if (fps < tgt * 0.8) { AQ.low++; AQ.high = 0; } else if (fps > tgt * 0.96) { AQ.high++; AQ.low = 0; } else { AQ.low = 0; AQ.high = 0; }
+    if (fps < tgt * 0.8) { AQ.low++; AQ.high = 0; } else if (fps > tgt * 0.95) { AQ.high++; AQ.low = 0; } else { AQ.low = 0; AQ.high = Math.max(0, AQ.high - 1); }
     if (AQ.low >= 2 && AQ.step < STEPS.length - 1) {
-      // muy por debajo: salta dos escalones de golpe
-      AQ.step = Math.min(STEPS.length - 1, AQ.step + (fps < tgt * 0.5 ? 2 : 1)); AQ.low = 0;
-      applyStep(AQ.step);
-      game.hud.toast(`Calidad automática: ${STEPS[AQ.step].label} (${Math.round(fps)} FPS)`);
-    } else if (AQ.high >= 6 && AQ.step > 0) {
-      AQ.step--; AQ.high = 0;
-      applyStep(AQ.step);
+      const from = AQ.step;
+      AQ.step = Math.min(STEPS.length - 1, AQ.step + (fps < tgt * 0.4 ? 3 : fps < tgt * 0.6 ? 2 : 1)); AQ.low = 0; AQ.high = 0;
+      // acababa de subir y no aguanta: ese nivel es demasiado para este aparato
+      if (AQ.upFrom >= 0 && AQ.clock - AQ.upAt < 30 && from <= AQ.upFrom - 1) { AQ.ceil = Math.max(AQ.ceil, AQ.upFrom); AQ.backoff = Math.min(16, AQ.backoff * 2); }
+      AQ.upFrom = -1;
+      applyStep(AQ.step); aqSave(); AQ.wait = 2.5;   // bajando se puede volver a medir antes
+      if (AQ.clock - AQ.toastAt > 20) { AQ.toastAt = AQ.clock; game.hud.toast(`Calidad automática: ${STEPS[AQ.step].label} (${Math.round(fps)} FPS)`); }
+    } else if (AQ.step > 0 && AQ.high >= 8 * AQ.backoff) {
+      AQ.high = 0;
+      if (AQ.step - 1 < AQ.ceil) {
+        // el techo se revisa muy de vez en cuando (puede que el aparato estuviera caliente)
+        if (AQ.backoff < 16) { AQ.backoff *= 2; return; }
+        AQ.ceil = Math.max(0, AQ.ceil - 1); AQ.backoff = 4;
+      }
+      AQ.upFrom = AQ.step; AQ.upAt = AQ.clock;
+      AQ.step--; applyStep(AQ.step); aqSave();
     }
   }
-  VX.resetAutoQuality = () => { AQ.step = 0; VX.AQoff = null; };
+  VX.resetAutoQuality = () => { AQ.step = 0; AQ.ceil = 0; AQ.backoff = 1; AQ.upFrom = -1; VX.AQoff = null; aqSave(); };
   // con poca batería y sin cargar, se sugiere (una vez) el modo de ahorro
   if (navigator.getBattery) navigator.getBattery().then((b) => {
     const check = () => { if (!VX.Settings.data.batterySaver && !b.charging && b.level <= 0.2 && !VX.saverHinted) { VX.saverHinted = true; game.hud.toast('Batería baja: activa «Ahorro de batería» en Ajustes → Gráficos'); } };
@@ -162,6 +194,7 @@
       VX.Pad.poll(dt, game);
       game.update(dt);
       VX.Touch.update(game, dt);
+      if (VX.Music && VX.Music.tick) VX.Music.tick();   // (0.67) también desde el bucle: el temporizador se retrasa en el móvil
       const t1 = performance.now();
       if (PF.on) gpuBegin();
       game.render();

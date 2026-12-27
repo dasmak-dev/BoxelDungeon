@@ -5,6 +5,7 @@
 // - Torso partido        -> la mitad de arriba cae y el resto se deshace.
 // Variantes: caminante, corredor, bruto, escupidor, explosivo, escudero, trepador y perro.
 (function () {
+  const BOOST = 0.8;   // (0.67) lo que dura la aupa (s)
   const M = VX.M;
   const dirTmp = [0, 0];
 
@@ -120,7 +121,7 @@
       this.twinGrowT = 0; this.unstickA = 0; this.unstickT = 0; this.want = 0; this.weaveF = 0; this.weaveP = 0; this.weaveLean = 0;
       this.windTotal = 1; this.intent = 0;
       this.wnx = 0; this.wnz = 0; this.wpx = 0; this.wpz = 0; this.wallT = 0; this.hpWall = 0; this.spitT = 0; this.wallSpd = 0;
-      this.badX = 0; this.badZ = 0; this.badT = 0; this.seekStuck = 0; this.wallStuck = 0; this.noDrop = false; this.noLosT = 0;
+      this.badX = 0; this.badZ = 0; this.badT = 0; this.seekStuck = 0; this.wallStuck = 0; this.safeX = x; this.safeY = 0; this.safeZ = z; this.safeT = 0; this.noDrop = false; this.noLosT = 0;
       this.allowDie = false; this.cauterized = false; this.chargeHit = false; this.enraged = false; this.fled = false; this.headHint = false;
       this.hydraHint = false; this.knightHint = false; this.leapHit = false; this.longHead = false; this.los = false; this.raising = false;
       this.riotHint = false; this.rising = false; this.spitting = false; this.wet = false;
@@ -264,9 +265,27 @@
       return this.biter && !this.T.quad ? 0.85 : this.reach;
     }
 
+    // (0.67) sube encima del que le aúpa y pasa al borde: un cuarto de segundo cogiendo impulso,
+    // luego un arco hasta lo alto y adelante, y al final se impulsa sobre el borde (mantle)
+    updateBoost(dt, game) {
+      const W_ = game.world;
+      this.boostT -= dt;
+      const k = 1 - Math.max(0, this.boostT) / BOOST;
+      if (k > 0.3) {
+        const u = Math.min(1, (k - 0.3) / 0.7), top = this.boostTo + 0.15;
+        const ny = this.boostFrom + (top - this.boostFrom) * Math.sin(u * Math.PI / 2);
+        // si hay algo encima (un techo que no estaba), se corta y cae
+        if (W_.isSolidAt(this.x, ny + 1.7, this.z)) { this.boostT = 0; return; }
+        this.y = Math.max(this.y, ny); this.vy = 0;
+        if (u > 0.75) this.tryMove(this.boostDx * dt * 2.2, this.boostDz * dt * 2.2, W_);
+      }
+      this.body.y = this.y;
+      if (this.boostT <= 0) { this.boostT = 0; this.mantleT = 0.42; this.pathT = 0; }
+    }
+
     followGround(dt, world) {
       if (this.T.fly) { this.body.y = this.y; return; }
-      if (this.climbing > 0 || this.state === 'leap' || (this.T.wall && (this.state === 'wall' || this.state === 'pounce' || this.state === 'fall'))) { this.body.y = this.y; return; }
+      if (this.climbing > 0 || this.boostT > 0 || this.state === 'leap' || (this.T.wall && (this.state === 'wall' || this.state === 'pounce' || this.state === 'fall'))) { this.body.y = this.y; return; }
       // desatasco: si el cuerpo ha quedado metido en algo sólido (al bajar de un coche,
       // un trozo de pared que le cae encima…), sale al hueco libre más cercano
       this.embedT = (this.embedT || 0) - dt;
@@ -293,6 +312,8 @@
       fl.x += fl.vx * dt; fl.z += fl.vz * dt;
       this.followGround(dt, game.world);
       this.climbing = Math.max(0, this.climbing - dt);
+      if (this.boostT > 0) this.updateBoost(dt, game);
+      if (this.braceT > 0) this.braceT -= dt;
 
       // ardiendo
       if (this.T.fireImmune) this.burn = 0;
@@ -592,6 +613,7 @@
       let spd = (spdOverride || this.speed) * mag * slow * (this.wet ? 0.6 : 1);
       if (this.dodging > 0) spd = this.baseSpeed * 2.2;
       if (busy && !this.T.quad) spd *= 0.15;
+      if (this.braceT > 0 || this.boostT > 0) spd = 0;   // (0.67) aupando a otro, o subiendo encima de él
       const dvx = gl > 1e-4 ? (gx / gl) * spd : 0, dvz = gl > 1e-4 ? (gz / gl) * spd : 0;
       const acc = Math.min(1, (this.state === 'charge' ? 8 : B.accel) * dt);
       this.vx += (dvx - this.vx) * acc; this.vz += (dvz - this.vz) * acc;
@@ -601,16 +623,43 @@
       const ox0 = this.x, oz0 = this.z;
       const okx = this.tryMove(vx * dt, 0, game.world);
       if (!okx) this.vx *= 0.3;
+      const bhx = okx ? 0 : this.blockedH;
       const okz = this.tryMove(0, vz * dt, game.world);
       if (!okz) this.vz *= 0.3;
+      // (0.67) la altura del obstáculo, la del eje que choca: antes se quedaba sólo con la del último intento
+      // (si chocaba en x y en z iba libre, valía 0 y no trepaba: se quedaba colgado a media pared)
+      this.blockedH = Math.max(bhx, okz ? 0 : this.blockedH);
       // trepador: si un obstáculo le corta el paso, trepa por él
       // en la Horda cualquiera trepa a un coche o a una marquesina si te subes encima
       // (0.65) en la mazmorra, también si estás arriba y no hay camino (o el camino es mucho más largo que trepar)
-      const upP = !this.T.quad && !this.isBoss && game.player.y - this.y > 0.9, dP = Math.hypot(game.player.x - this.x, game.player.z - this.z);
+      const upP = !this.T.quad && !this.isBoss && game.player.y - (this.climbing > 0 ? Math.min(this.y, this.climbFrom) : this.y) > 0.9,   // (0.67) a media subida cuenta desde donde empezó (antes paraba a 1 m y se quedaba colgado)
+        dP = Math.hypot(game.player.x - this.x, game.player.z - this.z);
       // (0.66.2) en la mazmorra sólo trepa si no hay camino (o la escalera queda muy lejos): si hay subida, va por ella.
       // Y nunca con algo encima (bajo una pasarela o un balcón trepaba por el poste y se metía en la losa)
       const climbs = B.climb || (upP && (game.mode === 'horde' ? dP < 5 : dP < 6 && (this.noPath || this.pathLen > 140)));
-      if (climbs && spd > 0 && (!okx || !okz) && this.blockedH && this.blockedH - this.y < 3.2 && !game.world.isSolidAt(this.x, this.y + 1.95, this.z) && !game.world.isSolidAt(this.x, this.blockedH + 1.6, this.z)) {
+      // (0.67) Aupa: tú arriba, ellos abajo contra un borde de hasta 3 m y la subida lejos (o ninguna).
+      // Si hay otro al lado, se agacha con las manos juntas y el primero sube encima de él y al borde
+      this.boostCd = Math.max(0, (this.boostCd || 0) - dt);
+      if (!B.climb && this.climbing <= 0 && !(this.boostT > 0) && !(this.braceT > 0) && this.boostCd <= 0 && upP && dP < 7 && spd > 0 && (!okx || !okz) && this.state === 'chase'
+        && !this.T.quad && !this.T.wall && !this.T.fly && !this.isBoss && !this.crawling && !this.T.heavy
+        && this.blockedH && this.blockedH - this.y > 0.9 && this.blockedH - this.y < 3.0 && P.y > this.blockedH - 0.7
+        && (game.mode === 'horde' || this.noPath || this.pathLen > 50)) {
+        const W_ = game.world;
+        let helper = null;
+        if (!W_.isSolidAt(this.x, this.blockedH + 1.6, this.z) && !W_.isSolidAt(this.x, this.blockedH + 0.9, this.z)) for (const o of game.enemies) {
+          if (o === this || o.dead || o.spawnT > 0 || o.state !== 'chase' || o.boostT > 0 || o.braceT > 0 || o.T.quad || o.T.fly || o.T.wall || o.isBoss || o.crawling) continue;
+          if (Math.abs(o.y - this.y) > 0.3 || Math.hypot(o.x - this.x, o.z - this.z) > 1.7) continue;
+          helper = o; break;
+        }
+        this.boostCd = 0.6;
+        if (helper) {
+          const l = Math.hypot(vx, vz) || 1;
+          helper.braceT = 1.5; helper.boostCd = 2.5; helper.braceYaw = Math.atan2(this.x - helper.x, this.z - helper.z);
+          this.boostT = BOOST; this.boostFrom = this.y; this.boostTo = this.blockedH; this.boostDx = vx / l; this.boostDz = vz / l; this.boostCd = 3.5;
+          VX.Audio.at(this.x, this.y + 1, this.z, () => VX.Audio.groan && VX.Audio.groan(0.6), 2);
+        }
+      }
+      if (climbs && !(this.boostT > 0) && !(this.braceT > 0) && spd > 0 && (!okx || !okz) && this.blockedH && this.blockedH - this.y < 3.2 && !game.world.isSolidAt(this.x, this.y + 1.95, this.z) && !game.world.isSolidAt(this.x, this.blockedH + 1.6, this.z)) {
         if (this.climbing <= 0) { this.climbFrom = this.y; this.climbTo = this.blockedH; }
         this.climbing = 0.18;
         this.y += 2.4 * dt;
@@ -637,7 +686,7 @@
           const l = Math.hypot(vx, vz) || 1, ux = vx / l, uz = vz / l;
           const n = game.world.damageSphere(this.x + ux * 0.55, this.y + 1.0, this.z + uz * 0.55, 0.55, 22 + (this.T.heavy ? 40 : 0) + this.dmg, game);
           game.particles.spawn(this.x + ux * 0.5, this.y + 1.1, this.z + uz * 0.5, -ux * 2, 1.5, -uz * 2, 0.45, 0.35, 0.25, 0.07, 0.6);
-          VX.Audio.at(this.x, this.y + 1, this.z, () => { n ? VX.Audio.crumble() : VX.Audio.wall(); }, 3);
+          VX.Audio.at(this.x, this.y + 1, this.z, () => { n ? VX.Audio.crumble() : VX.Audio.wall(); }, 3, 'bash');
           if (n) { this.pathT = 0; if (!game.bashHint) { game.bashHint = true; game.hud.toast('¡Están echando abajo la pared!'); } }
         }
       } else this.bashT = 0;
@@ -939,6 +988,17 @@
         S.armL = -2.75 + c * 0.55; S.armR = -2.75 - c * 0.55; S.armLz = -0.05; S.armRz = 0.05;
         S.legL = -0.6 - Math.max(0, c) * 0.7; S.legR = -0.6 - Math.max(0, -c) * 0.7;
         S.head = -0.35; S.yOff = 0;
+      } else if (this.braceT > 0) {
+        // (0.67) aupando: agachado, de cara al compañero, con las manos juntas a la altura de las rodillas
+        S.pitch = 0.5; S.torso = 0.55; S.yOff = -0.28;
+        S.armL = S.armR = -0.75; S.armLz = 0.25; S.armRz = -0.25;
+        S.legL = -0.9; S.legR = -0.9; S.head = -0.3;
+      } else if (this.boostT > 0) {
+        // (0.67) sube: un pie en las manos del otro, brazos estirados hacia el borde
+        const k = 1 - this.boostT / BOOST;
+        S.pitch = -0.25; S.torso = -0.1;
+        S.armL = S.armR = -2.9 + k * 0.4; S.armLz = -0.08; S.armRz = 0.08;
+        S.legL = -1.2 * (1 - k); S.legR = 0.15; S.head = -0.4;
       } else if (this.mantleT > 0) {
         // se impulsa sobre el borde: brazos empujando hacia abajo, tronco volcado y una pierna arriba
         const k = this.mantleT / 0.42;
@@ -1176,13 +1236,15 @@
     // ---------------- Reptante (0.66) ----------------
     // Busca la pared más cercana a ti, trepa y se mueve por ella siguiéndote. Desde arriba te salta encima
     // (y luego vuelve a la pared) o te escupe ácido. Si le das fuerte mientras está colgado, se cae.
-    findWall(W, P) {
+    findWall(W, P, room) {
       let best = null, bs = 1e9;
       const oy = this.y + 1.2;
       for (let i = 0; i < 16; i++) {
         const a = i / 16 * Math.PI * 2 + this.uid, dx = Math.sin(a), dz = Math.cos(a);
         const h = W.raycast(this.x, oy, this.z, dx, 0, dz, 10);
         if (!h || h.ny || (!h.nx && !h.nz)) continue;
+        // (0.66.3) sólo paredes de su sala (por una puerta veía muros de fuera y se iba del mapa)
+        if (room && !room.contains(h.x + h.nx * 0.6, h.z + h.nz * 0.6)) continue;
         if (!W.isSolidAt(h.x - h.nx * 0.2, oy + 1.2, h.z - h.nz * 0.2)) continue;   // que sea una pared alta, no una caja
         if (this.badT > 0 && Math.hypot(h.x - this.badX, h.z - this.badZ) < 1.5) continue;   // ahí ya no pudo subir
         const sc = h.t + Math.hypot(h.x - P.x, h.z - P.z) * 0.45;
@@ -1190,8 +1252,9 @@
       }
       return best;
     }
-    wallOk(W, x, y, z) {   // ¿hay pared detrás de (x, y, z) y hueco libre donde está?
-      return W.isSolidAt(x - this.wnx * 0.45, y + 0.35, z - this.wnz * 0.45) && !W.isSolidAt(x, y + 0.35, z) && !W.isSolidAt(x + this.wnx * 0.25, y + 0.7, z + this.wnz * 0.25);
+    wallOk(W, x, y, z) {   // ¿hay pared detrás de (x, y, z) y hueco libre donde está? (el cuerpo sube ~1,2 m pegado a la pared)
+      return W.isSolidAt(x - this.wnx * 0.45, y + 0.35, z - this.wnz * 0.45) && !W.isSolidAt(x, y + 0.35, z) && !W.isSolidAt(x + this.wnx * 0.25, y + 0.7, z + this.wnz * 0.25) &&
+        !W.isSolidAt(x + this.wnx * 0.15, y + 1.05, z + this.wnz * 0.15) && !W.isSolidAt(x + this.wnx * 0.15, y + 1.35, z + this.wnz * 0.15);
     }
     updateWall(dt, game) {
       const P = game.player, b = this.body, W = game.world;
@@ -1208,7 +1271,7 @@
         if (this.state === 'seek') {
           if (this.wallT <= 0) {
             this.wallT = 0.8;
-            const h = this.findWall(W, P);
+            const h = this.findWall(W, P, game.currentRoom);
             if (h) { this.wpx = h.x; this.wpz = h.z; this.wnx = h.nx; this.wnz = h.nz; } else this.wnx = this.wnz = 0;
           }
           if (this.wnx || this.wnz) {
@@ -1238,6 +1301,9 @@
         b.yaw = Math.atan2(this.vx || dx, this.vz || dz);
         this.animateDog(dt, spd);
       } else if (this.state === 'wall') {
+        // (0.67) se le oye arrastrarse (y sale en los subtítulos: «Algo se arrastra · arriba»)
+        this.crawlT = (this.crawlT || Math.random() * 0.3) - dt;
+        if (this.crawlT <= 0) { this.crawlT = M.rand(0.32, 0.5); VX.Audio.at(this.x, this.y + 0.8, this.z, () => VX.Audio.crawl && VX.Audio.crawl(), 3.5, 'crawl'); }
         // por la pared: de lado hacia donde estás y a un par de metros por encima de ti
         const ground = W.groundAt(this.x, this.z, this.y), ceil = Zombie.ceilAt(W, this.x, this.z, this.y);
         const ht = M.clamp(P.y + 2.3, ground + 1.6, Math.min(ground + 5.5, ceil - 0.9));
@@ -1246,6 +1312,8 @@
         const mv = Math.abs(along) > 1.2 ? M.clamp(along, -1, 1) * sp * dt : 0;
         let ny = this.y + M.clamp(ht - this.y, -1, 1) * 2.4 * dt;
         let nx = this.x + tx * mv, nz = this.z + tz * mv;
+        const rm = game.currentRoom;
+        if (rm && !rm.contains(nx, nz)) { nx = this.x; nz = this.z; }                   // (0.66.3) no se sale de la sala por la pared
         if (!this.wallOk(W, nx, ny, nz)) {
           if (this.wallOk(W, this.x, ny, this.z)) { nx = this.x; nz = this.z; }        // esquina: se queda
           else if (this.wallOk(W, nx, this.y, nz)) ny = this.y;                         // la pared no sube más
@@ -1281,11 +1349,15 @@
       } else {
         // 'pounce' (salto hacia ti) y 'fall' (se cae de la pared): vuelo con gravedad
         this.vy -= 18 * dt;
-        const nx = this.x + this.vx * dt, nz = this.z + this.vz * dt;
-        if (!W.isSolidAt(nx, this.y + 0.4, this.z)) this.x = nx; else this.vx *= -0.2;
-        if (!W.isSolidAt(this.x, this.y + 0.4, nz)) this.z = nz; else this.vz *= -0.2;
-        this.y += this.vy * dt;
-        if (this.vy > 0 && W.isSolidAt(this.x, this.y + 0.8, this.z)) this.vy = 0;
+        const nx = this.x + this.vx * dt, nz = this.z + this.vz * dt, rm = game.currentRoom;
+        // (0.66.3) el salto y la caída no pasan por paredes (a ninguna altura del cuerpo) ni sacan de la sala
+        const hitX = W.isSolidAt(nx, this.y + 0.4, this.z) || W.isSolidAt(nx, this.y + 1.0, this.z) || (rm && !rm.contains(nx, this.z));
+        if (!hitX) this.x = nx; else this.vx *= -0.2;
+        const hitZ = W.isSolidAt(this.x, this.y + 0.4, nz) || W.isSolidAt(this.x, this.y + 1.0, nz) || (rm && !rm.contains(this.x, nz));
+        if (!hitZ) this.z = nz; else this.vz *= -0.2;
+        const ny = this.y + this.vy * dt;
+        // subiendo: no se mete en un techo ni en un saliente
+        if (this.vy > 0 && (W.isSolidAt(this.x, ny + 0.8, this.z) || W.isSolidAt(this.x, ny + 0.4, this.z))) this.vy = 0; else this.y = ny;
         if (this.state === 'pounce' && !this.leapHit && Math.hypot(P.x - this.x, P.y + 0.9 - (this.y + 0.3), P.z - this.z) < 1.05) {
           this.leapHit = true;
           P.damage(this.dmg * 1.3, this.x, this.z, game);
@@ -1309,6 +1381,14 @@
         b.yOff = 0;
       }
       this.windup = Math.max(0, this.windup - dt);
+      // (0.66.3) red de seguridad: si acaba dentro de un bloque (o fuera de su sala), vuelve al último sitio libre
+      const rmS = game.currentRoom;
+      const inside = W.isSolidAt(this.x, this.y + 0.6, this.z) || (this.state !== 'wall' && W.isSolidAt(this.x, this.y + 0.15, this.z) && W.isSolidAt(this.x, this.y + 1.0, this.z)) || (rmS && !rmS.contains(this.x, this.z));
+      if (inside && this.safeT > 0) {
+        this.x = this.safeX; this.y = this.safeY; this.z = this.safeZ;
+        if (this.state === 'wall' || this.state === 'pounce') { this.state = 'fall'; this.vx = this.wnx * 1.2; this.vz = this.wnz * 1.2; this.vy = Math.min(this.vy, 0); }
+        else { this.vx = this.vz = 0; }
+      } else if (!inside) { this.safeX = this.x; this.safeY = this.y; this.safeZ = this.z; this.safeT = 1; }
       b.x = this.x; b.y = this.y; b.z = this.z;
       b.computeWorld();
     }

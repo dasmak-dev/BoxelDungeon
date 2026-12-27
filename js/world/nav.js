@@ -98,13 +98,14 @@
         if (qt > bestN) { bestN = qt; best = id; }
         id++;
       }
+      const w0 = room.keepNavAll ? w.slice() : null;   // (0.67) antes de quedarse con la zona principal (para revisar la sala)
       if (best >= 0) for (let i = 0; i < N; i++) if (comp[i] !== best) w[i] = 0;
       // capa de siempre (para el resto del juego)
       const hm = new Uint8Array(WD), wk = new Uint8Array(WD);
       let multi = false;
       for (let c = 0; c < WD; c++) { hm[c] = hh[cs[c]]; wk[c] = w[cs[c]]; if (!multi && cs[c + 1] - cs[c] > 1) for (let j = cs[c] + 1; j < cs[c + 1]; j++) if (w[j]) { multi = true; break; } }
       room.hmap = hm; room.walk = wk;
-      return { cs, h: hh, w, col, n: N, ver: verSeq++, multi };
+      return { cs, h: hh, w, col, n: N, ver: verSeq++, multi, w0 };
     },
     clear(grid, i, WDs) { for (let k = 0; k < CLEAR; k++, i += WDs) if (SOL[grid[i]]) return false; return true; },
     colOf(cs, WD, N) { const col = new Uint32Array(N); for (let c = 0; c < WD; c++) for (let k = cs[c]; k < cs[c + 1]; k++) col[k] = c; return col; },

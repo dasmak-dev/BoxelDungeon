@@ -255,6 +255,11 @@ body.touch #throwSlots { font-size: 8px; }
 @keyframes dmgArc { 0% { opacity: 1; transform-origin: center; } 100% { opacity: 0; } }
 /* ---- Indicadores visuales de sonido ---- */
 #sndDirs { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
+/* (0.67) subtítulos de sonidos */
+#captions { position: absolute; left: 50%; bottom: 21%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; z-index: 6; }
+#captions .cap { background: rgba(0,0,0,0.62); color: #f2ead8; font: 600 15px/1.25 system-ui, sans-serif; padding: 3px 10px; border-radius: 4px; letter-spacing: 0.02em; transition: opacity 0.4s; white-space: nowrap; }
+#captions .cap b { color: #ffb36b; font-weight: 700; margin-right: 6px; }
+#captions .cap.out { opacity: 0; }
 .sndArc { position: absolute; left: -140px; top: -140px; width: 280px; height: 280px; border-radius: 50%;
   background: conic-gradient(from calc(var(--w) / -2), rgba(var(--c), var(--a)) 0, rgba(var(--c), var(--a)) var(--w), transparent var(--w));
   -webkit-mask: radial-gradient(circle, transparent 66%, #000 67%, #000 71%, transparent 72%);

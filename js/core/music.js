@@ -67,6 +67,10 @@
     Mu.sendDelay = d;
     Mu.timer = setInterval(Mu.tick, 25);
   };
+  // (0.67) en el móvil el hilo principal va cargado y el temporizador llega tarde: se programa más
+  // por delante (0.4 s en vez de 0.15) y el bucle del juego también llama a tick() en cada fotograma.
+  // Si aun así se llega tarde, se saltan esos pasos en vez de amontonarlos todos de golpe.
+  const MOB = () => !!(A() && A().mobile);
 
   Mu.setVolume = function (v) {
     Mu.vol = v;
@@ -86,8 +90,13 @@
   Mu.tick = function () {
     const ctx = A().ctx;
     if (!ctx || ctx.state !== 'running' || !Mu.out) return;
-    if (Mu.nextTime < ctx.currentTime) Mu.nextTime = ctx.currentTime + 0.05;
-    while (Mu.nextTime < ctx.currentTime + 0.15) {
+    const ahead = MOB() ? 0.4 : 0.15, stepT = 60 / Mu.bpm / 4;
+    if (Mu.nextTime < ctx.currentTime) {
+      // llegamos tarde: se avanza el reloj de la música hasta ahora, sin tocar lo que ya pasó
+      const lost = Math.ceil((ctx.currentTime + 0.03 - Mu.nextTime) / stepT);
+      if (lost > 0 && lost < 64) { Mu.step += lost; Mu.nextTime += lost * stepT; } else Mu.nextTime = ctx.currentTime + 0.05;
+    }
+    while (Mu.nextTime < ctx.currentTime + ahead) {
       Mu.playStep(Mu.step, Mu.nextTime);
       Mu.nextTime += 60 / Mu.bpm / 4;
       Mu.step++;
@@ -103,6 +112,8 @@
   }
 
   function pad(t, notes, dur, vol = 0.035, cutoff = 700) {
+    const mob = MOB();
+    if (mob) vol *= 1.4;
     const ctx = A().ctx;
     const filt = ctx.createBiquadFilter(); filt.type = 'lowpass'; filt.Q.value = 2;
     filt.frequency.setValueAtTime(cutoff * 0.6, t);
@@ -111,7 +122,8 @@
     const g = ctx.createGain();
     env(g, t, Math.min(1.5, dur * 0.3), vol, dur, Math.min(1.5, dur * 0.4));
     filt.connect(g); g.connect(Mu.out);
-    for (const n of notes) for (const det of [-7, 7]) {
+    // en el móvil, una voz por nota (en vez de dos desafinadas): la mitad de osciladores
+    for (const n of notes) for (const det of (mob ? [0] : [-7, 7])) {
       const o = ctx.createOscillator();
       o.type = 'sawtooth'; o.frequency.value = f(n); o.detune.value = det;
       o.connect(filt); o.start(t); o.stop(t + dur + 0.05);

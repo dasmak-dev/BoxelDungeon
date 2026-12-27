@@ -377,7 +377,7 @@
       }
     }
 
-    shake(a) { this.shakeAmt = Math.max(this.shakeAmt, a); }
+    shake(a) { this.shakeAmt = Math.max(this.shakeAmt, a * (VX.Settings.data.shakeMul ?? 1)); }   // (0.67) con el ajuste de temblor
 
     // ---------------- Flujo de habitaciones ----------------
     // Las salidas de una sala despejada se abren cuando te acercas; en ese momento se
@@ -1752,20 +1752,24 @@
       R.gf = { rooms, holes: out };
     }
     // En la niebla espesa no se ven los pies: se oyen los pasos de los que se acercan
+    // Pasos de los zombis: en la niebla espesa se oyen hasta 18 m (5 a la vez); si no, los más cercanos
+    // (hasta 9 m, 3 a la vez). (0.67) Suenan según lo que pisan (madera, agua, metal, huesos…)
     fogFootsteps(dt) {
       const cr = this.currentRoom;
-      if (!cr || !cr.gfog || !cr.gfog.thick) return;
+      if (!cr) return;
+      const fog = !!(cr.gfog && cr.gfog.thick), R = fog ? 18 : 9, N = fog ? 5 : (VX.Audio.mobile ? 2 : 3);
       const P = this.player;
       let n = 0;
       for (const e of this.enemies) {
-        if (e.dead || e.isBoss || n >= 5) continue;
+        if (e.dead || e.isBoss || n >= N || e.T.fly || e.T.wall || e.crawling) continue;
         const d = Math.hypot(e.x - P.x, e.z - P.z), sp = Math.hypot(e.vx || 0, e.vz || 0);
-        if (d > 18 || sp < 0.4) continue;
+        if (d > R || sp < 0.4 || e.spawnT > 0) continue;
         n++;
         e.fogStepT = (e.fogStepT || Math.random() * 0.4) - dt;
         if (e.fogStepT > 0) continue;
         e.fogStepT = M.clamp(0.9 / sp, 0.25, 0.8);
-        VX.Audio.at(e.x, e.y + 0.1, e.z, () => VX.Audio.zstep && VX.Audio.zstep(), 3, 'steps');
+        const surf = this.surfaceAt ? this.surfaceAt(e.x, e.y, e.z) : 'stone';
+        VX.Audio.at(e.x, e.y + 0.1, e.z, () => VX.Audio.zstep && VX.Audio.zstep(surf), 3, 'steps');
       }
     }
 
@@ -2468,7 +2472,7 @@
       for (const e of this.enemies) if (!e.dead && e.T && e.T.lamp && nl++ < 3) L.push({ x: e.x + Math.sin(e.body.yaw) * 0.4, y: e.y + 1.9, z: e.z + Math.cos(e.body.yaw) * 0.4, r: 4.5, cr: 1.6, cg: 1.3, cb: 0.7 });
       if (this.currentRoom) for (const p of this.currentRoom.props) if (p.burning > 0 && nf++ < 7) { const fl = 0.8 + Math.sin(this.time * 11 + p.cx * 7) * 0.15; L.push({ x: p.cx, y: p.cy + 0.4, z: p.cz, r: 6, cr: 2.6 * fl, cg: 1.15 * fl, cb: 0.3 * fl }); }
       for (const e of this.enemies) if (!e.dead && e.burn > 0 && nf++ < 8) L.push({ x: e.x, y: e.y + 1, z: e.z, r: 4, cr: 2.2, cg: 1, cb: 0.25 });
-      for (const bl of this.blasts) { if (bl.pop) { if (bl.t < 0.16) { const k = 1 - bl.t / 0.16; L.push({ x: bl.x, y: bl.y + 0.2, z: bl.z, r: 6, cr: 9 * k, cg: 6 * k, cb: 3 * k }); } continue; } if (bl.t > 0.9) continue; const k = Math.pow(1 - bl.t / 0.9, 2) * (0.85 + Math.sin(bl.t * 60) * 0.15); L.push({ x: bl.x, y: bl.y + 0.6, z: bl.z, r: 8 + bl.R * 3, cr: 7 * k, cg: 3.8 * k, cb: 1.1 * k }); }
+      for (const bl of this.blasts) { if (bl.pop) { if (bl.t < 0.16) { const k = 1 - bl.t / 0.16; L.push({ x: bl.x, y: bl.y + 0.2, z: bl.z, r: 6, cr: 9 * k, cg: 6 * k, cb: 3 * k }); } continue; } if (bl.t > 0.9) continue; const k = Math.pow(1 - bl.t / 0.9, 2) * (0.85 + Math.sin(bl.t * 60) * 0.15); L.push({ x: bl.x, y: bl.y + 0.6, z: bl.z, r: 8 + bl.R * 3, cr: 7 * k * (VX.Settings.data.reduceFlash ? 0.4 : 1), cg: 3.8 * k * (VX.Settings.data.reduceFlash ? 0.4 : 1), cb: 1.1 * k * (VX.Settings.data.reduceFlash ? 0.4 : 1) }); }
       for (const sg of this.doorSigns()) {
         const pulse = sg.type === 'boss' ? 0.7 + Math.sin(this.time * 5) * 0.3 : 1;
         L.push({ x: sg.x + sg.nx * 0.4, y: 3.2, z: sg.z + sg.nz * 0.4, r: 3.5, cr: sg.c[0] * 0.9 * pulse, cg: sg.c[1] * 0.9 * pulse, cb: sg.c[2] * 0.9 * pulse });
@@ -2477,7 +2481,7 @@
       for (const l of L) l.d = Math.sqrt((l.x - cam.x) ** 2 + (l.y - cam.y) ** 2 + (l.z - cam.z) ** 2);
       L.sort((a, b) => a.d - b.d);
       const moon = this.state !== 'title' && VX.ZONES[this.zone] && VX.ZONES[this.zone].moon;
-      const N = VX.MAX_LIGHTS - (moon ? 3 : 2);
+      const N = Math.min(VX.MAX_LIGHTS, (VX.Q && VX.Q.lights) || VX.MAX_LIGHTS) - (moon ? 3 : 2);
       const target = L.length > N ? L[N].d : 60;
       this.lightCut = M.lerp(this.lightCut, target, Math.min(1, (this.frameDt || 0.016) * 3));
       const cut = Math.max(this.lightCut, 4);
@@ -2491,10 +2495,11 @@
       }
       out.push({ x: cam.x, y: cam.y + 0.2, z: cam.z, r: 3, cr: 0.035, cg: 0.032, cb: 0.042 });
       // luz de luna (o del atardecer): muy lejana, ilumina de lado las fachadas en los mapas abiertos
-      const mk = (this.ambientMul || 1) * this.edgeDark() + (this.bolt || 0) * 7;
+      const flashK = VX.Settings.data.reduceFlash ? 0.25 : 1;   // (0.67) menos destellos
+      const mk = (this.ambientMul || 1) * this.edgeDark() + (this.bolt || 0) * 7 * flashK;
       if (moon) out.push({ x: cam.x + moon.d[0] * 300, y: cam.y + moon.d[1] * 300, z: cam.z + moon.d[2] * 300, r: 900, cr: moon.c[0] * mk, cg: moon.c[1] * mk, cb: moon.c[2] * mk });
       const W = this.weapon;
-      if (W.flash > 0.05 && W.muzzle) out.push({ x: W.muzzle[0], y: W.muzzle[1], z: W.muzzle[2], r: 9, cr: 5 * W.flash, cg: 3.2 * W.flash, cb: 1.2 * W.flash });
+      if (W.flash > 0.05 && W.muzzle) { const fk = flashK * (VX.Settings.data.reduceFlash ? 1.6 : 1); out.push({ x: W.muzzle[0], y: W.muzzle[1], z: W.muzzle[2], r: 9, cr: 5 * W.flash * fk, cg: 3.2 * W.flash * fk, cb: 1.2 * W.flash * fk }); }
       return out;
     }
 
@@ -2576,6 +2581,7 @@
       this.renderGas();
       this.bullets.render(fx, this.time);
       this.world.renderTorches(fx, this.time, vis);
+      if (this.world.renderShafts) this.world.renderShafts(this.time, vis, cam);   // (0.67) haces de luz (biblioteca)
       this.renderSpikes(b, vis);
       this.renderDecals(fx);
       this.renderDoorAnims(b);
@@ -2690,7 +2696,7 @@
       // la tienda está en penumbra (luces cálidas y bajas): se nota al cruzar la puerta
       const tpl = this.currentRoom && this.currentRoom.template, dimT = tpl && tpl.dim && this.currentRoom.contains(this.player.x, this.player.z) ? tpl.dim : 1;
       this.roomDim = M.lerp(this.roomDim || 1, dimT, 0.04);
-      const am = (this.ambientMul || 1) * this.edgeDark() * this.roomDim + (this.bolt || 0) * 3;
+      const am = (this.ambientMul || 1) * this.edgeDark() * this.roomDim + (this.bolt || 0) * 3 * (VX.Settings.data.reduceFlash ? 0.25 : 1);
       const ambient = this.state === 'title' ? [0.03, 0.028, 0.04] : za ? [za[0] * am, za[1] * am, za[2] * am] : [0.009 * zt[0] * this.roomDim, 0.0085 * zt[1] * this.roomDim, 0.013 * zt[2] * this.roomDim];
       // mirilla: cierra el campo de visión y muestra la lente con la retícula
       const sk = this.state === 'playing' ? (this.weapon.scopeK || 0) : 0;

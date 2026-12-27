@@ -35,6 +35,9 @@
     uiScale: 1,          // tamaño de la interfaz de juego (HUD)
     brightness: 1,       // brillo (aclara las sombras sin quemar las luces); en el móvil empieza en 1,35
     colorblind: false,   // modo para daltónicos: símbolos además de colores (llaves, mapa…)
+    captions: false,     // (0.67) subtítulos de los sonidos importantes (gruñido detrás, algo en la pared…)
+    reduceFlash: false,  // (0.67) menos destellos: rayos, fogonazos y explosiones más suaves
+    shakeMul: 1,         // (0.67) cuánto tiembla la cámara (0 = nada)
     keys: {   // teclas configurables (todas salvo 1·2·3, la rueda, las flechas y Esc)
       fwd: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', run: 'ShiftLeft', dash: 'KeyC',
       reload: 'KeyR', use: 'KeyE', prev: 'KeyQ', map: 'KeyM', wave: 'KeyG',   // (0.61.7) la pausa es sólo con Esc; el mapa, con Tab o M
@@ -121,7 +124,12 @@
         VX.Renderer.fov = d.fov * Math.PI / 180;
         VX.Renderer.setQuality(d.quality, d.shadows);
         VX.Renderer.setPost(d.bloom && d.quality !== 'baja', d.ssao && d.quality === 'alta');
-        if (VX.resetAutoQuality) VX.resetAutoQuality();
+        // (0.67) la calidad automática sólo vuelve a empezar si el jugador ha tocado algo gráfico
+        // (antes cualquier ajuste, hasta el volumen, la reiniciaba y volvía a probar desde arriba)
+        const gsig = [d.quality, d.shadows, d.torchShadows, d.ssao, d.bloom, d.dust, d.groundFog, d.fpsCap, d.batterySaver, d.autoQuality].join('|');
+        if (this._gsig !== undefined && this._gsig !== gsig && VX.resetAutoQuality) VX.resetAutoQuality();
+        else if (VX.autoQ) VX.autoQ.applied = false;   // se vuelve a poner el escalón aprendido encima
+        this._gsig = gsig;
       }
       if (VX.Touch && VX.Touch.el) VX.Touch.apply();
       const hud = document.getElementById('hud');

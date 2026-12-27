@@ -11,7 +11,7 @@
   const RAMP = Y / 2;    // largo de la escalera (unidades): un escalón por vóxel
   const RW = 4;          // (0.66.2) ancho de la escalera (unidades): 2 m, antes 1,5
   // salas que ya tienen sus alturas
-  const SKIP = new Set(['Muralla', 'Depósito elevado', 'Andamios', 'Altos hornos', 'Terrazas', 'Gran biblioteca', 'Casa abandonada',
+  const SKIP = new Set(['Muralla', 'Depósito elevado', 'Andamios', 'Altos hornos', 'Terrazas', 'Gran biblioteca',
     'Galería con balcón', 'Puente del río', 'El gran árbol', 'Pasillo largo']);
   // materiales por bioma: cuerpo de la losa, canto, barandilla, postes
   const MAT = (B, z) => [

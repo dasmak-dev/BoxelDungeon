@@ -223,12 +223,12 @@
     // un modelo más simple (LOD) y se animan a menos fotogramas. En el móvil, algo más recortado.
     const touch = document.body.classList.contains('touch');
     const Qp = {
-      alta: { particles: 1, gibs: 140, corpses: 24, lodNear: 60, animFar: 70, animDiv: 2 },
-      media: { particles: 0.6, gibs: 70, corpses: 14, lodNear: 24, animFar: 30, animDiv: 2 },
-      baja: { particles: 0.35, gibs: 35, corpses: 8, lodNear: 9, animFar: 15, animDiv: 3 },
+      alta: { particles: 1, gibs: 140, corpses: 24, lodNear: 60, animFar: 70, animDiv: 2, lights: 16 },
+      media: { particles: 0.6, gibs: 70, corpses: 14, lodNear: 24, animFar: 30, animDiv: 2, lights: 12 },
+      baja: { particles: 0.35, gibs: 35, corpses: 8, lodNear: 9, animFar: 15, animDiv: 3, lights: 7 },
     }[q] || {};
     VX.Q = { ...Qp };
-    if (touch) { VX.Q.particles *= 0.65; VX.Q.gibs = Math.round(VX.Q.gibs * 0.6); VX.Q.corpses = Math.round(VX.Q.corpses * 0.6); VX.Q.lodNear *= 0.7; VX.Q.animFar *= 0.7; }
+    if (touch) { VX.Q.particles *= 0.65; VX.Q.gibs = Math.round(VX.Q.gibs * 0.6); VX.Q.corpses = Math.round(VX.Q.corpses * 0.6); VX.Q.lodNear *= 0.7; VX.Q.animFar *= 0.7; VX.Q.lights = Math.min(VX.Q.lights, q === 'alta' ? 12 : q === 'media' ? 9 : 6); }   // (0.67) cada luz es un bucle más por píxel: en el móvil, menos
     if (size !== R.shadowSize) R.createShadowMap(size);
     R.resize();
   };

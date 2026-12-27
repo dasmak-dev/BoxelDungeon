@@ -20,9 +20,16 @@
 
     // Primera sala (inicio, guardado, título)
     addStart(type, index, exits, template, zone = 0) {
-      const r = new VX.Room(index, type, template || VX.RoomPool.pick(type, zone), { entrance: 'zn', exits, zone });
-      r.place(-r.cx, -4);
-      r.build();
+      // (0.67) si la revisión encuentra algo sin arreglo (una puerta que no da a ninguna parte), otra vez
+      let r;
+      for (let tries = 0; tries < 3; tries++) {
+        r = new VX.Room(index, type, template || VX.RoomPool.pick(type, zone), { entrance: 'zn', exits, zone });
+        r.place(-r.cx, -4);
+        r.build();
+        if (!(r.valid && r.valid.fatal) || tries === 2) break;
+        r.dispose();
+      }
+      if (r.valid) r.valid.rebuilt = r.valid.rebuilt || 0;
       this.rooms.push(r);
       return r;
     }
@@ -36,14 +43,20 @@
       // las que no pueden ser más anchas que la sala actual
       if ((side === 'xp' || side === 'xn') && type !== 'boss') opts.maxD = cur.d;
       if ((side === 'zp' || side === 'zn') && extra.lateralBoss) opts.maxW = cur.w;
-      const r = new VX.Room(cur.index + 1, type, VX.RoomPool.pick(type, zone), opts);
-      let ox, oz;
-      if (side === 'zp') { ox = cur.ox + cur.cx - r.cx; oz = cur.oz + cur.D; }
-      else if (side === 'zn') { ox = cur.ox + cur.cx - r.cx; oz = cur.oz - r.D; }
-      else if (side === 'xp') { ox = cur.ox + cur.W; oz = cur.oz + cur.cz - r.cz; }
-      else { ox = cur.ox - r.W; oz = cur.oz + cur.cz - r.cz; }
-      r.place(ox, oz);
-      r.build();
+      let r, rebuilt = 0;
+      for (let tries = 0; tries < 3; tries++) {
+        r = new VX.Room(cur.index + 1, type, VX.RoomPool.pick(type, zone), opts);
+        let ox, oz;
+        if (side === 'zp') { ox = cur.ox + cur.cx - r.cx; oz = cur.oz + cur.D; }
+        else if (side === 'zn') { ox = cur.ox + cur.cx - r.cx; oz = cur.oz - r.D; }
+        else if (side === 'xp') { ox = cur.ox + cur.W; oz = cur.oz + cur.cz - r.cz; }
+        else { ox = cur.ox - r.W; oz = cur.oz + cur.cz - r.cz; }
+        r.place(ox, oz);
+        r.build();
+        if (!(r.valid && r.valid.fatal) || tries === 2) break;   // (0.67) sala sin arreglo: se hace otra
+        r.dispose(); rebuilt++;
+      }
+      if (r.valid) r.valid.rebuilt = rebuilt;
       r.parent = cur; r.parentSide = side;
       cur.doors[side].neighbor = r;
       cur.doors[side].type = type;
@@ -634,6 +647,29 @@
           if (f.cell !== undefined && !r.grid[f.cell]) continue;   // farola rota a tiros
           if (r.blackout && !f.flick) continue;                     // apagón: sólo quedan los fuegos
           let fl = 0.95 + Math.sin(t * 2 + f.x) * 0.05, c = f.c;
+          if (f.candle) {
+            // (0.67) vela: llama viva; se apaga si la rompes, si pasas corriendo al lado o si un zombi la roza,
+            // echa un hilo de humo y se vuelve a encender sola al rato
+            if (f.candle.dead) continue;
+            const g = VX.game, dt = (g && g.frameDt) || 0.016;
+            if (f.outT > 0) { f.outT -= dt; f.lit = 0; if (f.outT <= 0) f.lit = 0.01; }
+            else {
+              if (g && g.player && r === g.currentRoom) {
+                const P = g.player, sp = Math.hypot(P.vx || 0, P.vz || 0), dp = Math.hypot(P.x - f.x, P.z - f.z);
+                let gust = dp < 1.5 && sp > 3.6 && Math.abs(P.y + 1 - f.y) < 1.5;
+                if (!gust) for (const e of g.enemies) if (!e.dead && Math.abs(e.x - f.x) < 0.9 && Math.abs(e.z - f.z) < 0.9 && Math.abs(e.y + 1 - f.y) < 1.4) { gust = true; break; }
+                if (gust && Math.random() < 0.35) {
+                  f.outT = 3 + Math.random() * 5; f.lit = 0;
+                  for (let k = 0; k < 4; k++) VX.Renderer.smoke && VX.Renderer.smoke.add(f.x + (Math.random() - 0.5) * 0.1, f.y + 0.1 + k * 0.08, f.z + (Math.random() - 0.5) * 0.1, 0.12 + k * 0.05, 0.5, 0.5, 0.52, 0.35 - k * 0.06, 0, Math.random());
+                  if (VX.Audio && VX.Audio.at && VX.Audio.puff) VX.Audio.at(f.x, f.y, f.z, () => VX.Audio.puff(), 1.5);
+                }
+              }
+              f.lit = Math.min(1, f.lit + dt * 1.5);
+            }
+            if (f.lit <= 0.01) continue;
+            fl = (0.72 + Math.sin(t * 11 + f.x * 7) * 0.12 + Math.sin(t * 27 + f.z * 5) * 0.08 + (Math.sin(t * 3.1 + f.x) > 0.93 ? -0.25 : 0)) * f.lit;
+          }
+          if (f.shaftLit) fl = 0.85 + Math.sin(t * 0.7 + f.x) * 0.12;   // la luz del haz respira despacio (nubes que pasan)
           if (f.flick) fl = r.big ? 0.82 + Math.sin(t * 7 + f.x * 3) * 0.06 + Math.sin(t * 13 + f.z * 5) * 0.04 : 0.75 + Math.sin(t * 13 + f.x * 3) * 0.13 + Math.sin(t * 29 + f.z * 5) * 0.09;
           if (f.broken) {
             if (r.big) continue;   // mapas abiertos: una luz rota está apagada, no parpadea sin parar
@@ -641,6 +677,32 @@
           }
           if (f.siren) c = ((t * 2.2 + f.x) % 2) < 1 ? [1.4, 0.08, 0.06] : [0.1, 0.25, 1.6];
           out.push({ x: f.x, y: f.y, z: f.z, r: f.r * 1.15, cr: c[0] * 2.6 * fl, cg: c[1] * 2.6 * fl, cb: c[2] * 2.6 * fl, feat: r.big ? null : f });
+        }
+      }
+    }
+
+    // (0.67) Haces de luz: discos suaves sumados a lo largo de la diagonal (volumen de luz sin coste de
+    // sombras) con motas de polvo que flotan dentro. Más tenues con «Menos destellos»
+    renderShafts(t, rooms, cam) {
+      const FI = VX.Renderer.fire;
+      if (!FI) return;
+      const soft = VX.Settings && VX.Settings.data.reduceFlash ? 0.6 : 1;
+      for (const r of rooms) for (const f of r.features) {
+        if (f.kind !== 'shaft') continue;
+        const dx = f.x1 - f.x0, dy = f.y1 - f.y0, dz = f.z1 - f.z0, L = Math.hypot(dx, dy, dz);
+        const mx = (f.x0 + f.x1) / 2, mz = (f.z0 + f.z1) / 2;
+        if (cam && Math.hypot(mx - cam.x, mz - cam.z) > 34) continue;
+        const breathe = (0.85 + Math.sin(t * 0.7 + f.ph) * 0.15) * soft, n = Math.ceil(L / 0.3);
+        for (let i = 0; i <= n; i++) {
+          const u = i / n, k = Math.sin(u * Math.PI) * 0.6 + 0.4;   // más fuerte en el medio, se abre un poco abajo
+          FI.add(f.x0 + dx * u, f.y0 + dy * u, f.z0 + dz * u, f.w * (1 + u * 0.6) * 2, 0.05 * k * breathe, 0.06 * k * breathe, 0.085 * k * breathe, 1, 0, f.ph + i * 0.37);
+        }
+        // charco de luz en el suelo
+        FI.add(f.x1, 0.05, f.z1, f.w * 3.2, 0.06 * breathe, 0.07 * breathe, 0.1 * breathe, 1, 0, f.ph);
+        // polvo dentro del haz
+        for (let i = 0; i < 10; i++) {
+          const u = ((t * 0.035 + i * 0.1 + f.ph * 0.07) % 1), sw = Math.sin(t * 0.6 + i * 2.3) * f.w * 0.5;
+          FI.add(f.x0 + dx * u + sw, f.y0 + dy * u, f.z0 + dz * u + Math.cos(t * 0.5 + i) * f.w * 0.5, 0.035, 0.5 * soft, 0.52 * soft, 0.6 * soft, 1, 0, i);
         }
       }
     }

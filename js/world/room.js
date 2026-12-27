@@ -8,6 +8,7 @@
   const ao8 = [1, 1, 1, 1, 1, 1, 1, 1];
   const OPP = { zp: 'zn', zn: 'zp', xp: 'xn', xn: 'xp' };
   const INWARD = { zn: [0, 1], zp: [0, -1], xn: [1, 0], xp: [-1, 0] };
+  const DRAWQ = new Float64Array(8192);   // (0.67) cola de trozos visibles, para ordenarlos por distancia
 
   class Room {
     // opts: { entrance: lado | null, exits: [lados], maxD: unidades }
@@ -103,7 +104,7 @@
     // Lo que pasa por encima de la puerta sin tocar el suelo (una galería, un puente) se queda.
     clearDoorways(final = false) {
       const BL = VX.Blocks, cu = Math.round(this.cu * 2), cuz = Math.round(this.cuz * 2);
-      const half = final ? 10 : 8, depth = final ? 20 : 16, DH = 12;   // DH: alto de la puerta (vóxeles)
+      const half = 8, depth = 16, DH = 12;   // DH: alto de la puerta (vóxeles). (0.66.3) la segunda pasada, igual que la primera (más honda excavaba un foso)
       for (const s in this.doors) {
         let x0, x1, z0, z1;
         if (s === 'zn') { x0 = cu - half; x1 = cu + half; z0 = 2; z1 = 2 + depth; }
@@ -143,6 +144,198 @@
       this.walk = null;
     }
 
+    // (0.66.3) El pasillo despejado delante de una puerta puede acabar contra una terraza, un cerro o una
+    // plataforma (el despeje la corta en vertical): entrabas a un foso con un muro delante y tenías que romperlo.
+    // Aquí se talla una rampa de escalones (1 vóxel por vóxel) desde el fondo del pasillo hasta arriba.
+    doorRamps() {
+      const BL = VX.Blocks, W = this.W, D = this.D, H = this.H, cu = Math.round(this.cu * 2), cuz = Math.round(this.cuz * 2);
+      const D0 = 18, HALF = 8, RW = 6;   // fondo del pasillo (vóxeles desde la pared), medio ancho del pasillo y de la rampa
+      const col = (x, z) => { let h = 0; while (h < H && this.grid[this.idx(x, h, z)]) h++; return h; };
+      const hasProp = (x, z, h) => { for (let y = 0; y <= h && y < H; y++) if (this.grid[this.idx(x, y, z)] === BL.PROP) return true; return false; };
+      let changed = false;
+      for (const s in this.doors) {
+        const at = (a, d) => s === 'zn' ? [cu + a, d] : s === 'zp' ? [cu + a, D - 1 - d] : s === 'xn' ? [d, cuz + a] : [W - 1 - d, cuz + a];
+        const ok = (x, z) => x >= 2 && z >= 2 && x < W - 2 && z < D - 2;
+        // ¿el pasillo acaba contra algo alto?
+        let blocked = 0, n = 0;
+        const hs = [];
+        for (let a = -HALF; a < HALF; a++) {
+          const [x, z] = at(a, D0); if (!ok(x, z)) continue;
+          n++; if (col(x, z) > 2) blocked++;
+          const [x2, z2] = at(a, D0 + 1); if (ok(x2, z2)) hs.push(col(x2, z2));
+        }
+        if (!n || blocked < n * 0.4 || !hs.length) continue;
+        hs.sort((p, q) => p - q);
+        const Hp = hs[Math.floor(hs.length / 2)];
+        if (Hp <= 2 || Hp > 16) continue;   // llano, o un muro alto (no una terraza): se deja
+        for (let a = -RW; a < RW; a++)
+          for (let i = 0; i < Hp + 1; i++) {
+            const [x, z] = at(a, D0 + i); if (!ok(x, z)) continue;
+            const t = Math.min(Hp, i + 1), hc = col(x, z);
+            if (hasProp(x, z, Math.max(hc, t))) continue;
+            if (hc > t) {
+              if (hc > Hp + 4) continue;   // un muro encima de la terraza: no se toca (la barandilla, sí)
+              for (let y = t; y < hc; y++) { const k = this.idx(x, y, z); this.grid[k] = 0; this.hp[k] = 0; }
+            } else if (hc < t) {
+              const m = hc > 0 ? this.grid[this.idx(x, hc - 1, z)] : BL.STONE;
+              for (let y = hc; y < t; y++) this.set(x, y, z, m || BL.STONE);
+            }
+            this.markDirty(x, z); changed = true;
+          }
+      }
+      if (changed) this.walk = null;
+    }
+
+    // (0.67) Revisión de la sala ya hecha, sobre el mapa de caminos:
+    //  - cada puerta tiene que dar a la zona principal (la que se recorre andando desde el suelo);
+    //  - los suelos altos grandes (pisos, terrazas, pasarelas) tienen que estar unidos a ella.
+    audit() {
+      this.keepNavAll = true; this.walk = null;
+      const nav = VX.Nav.build(this); this.nav = nav; this.keepNavAll = false; this.navDirty = false;
+      const { cs, h, w, w0, n } = nav, W = this.W, STEP = VX.Nav.STEP;
+      let mainN = 0; for (let i = 0; i < n; i++) if (w[i]) mainN++;
+      const bad = [];
+      for (const s in this.doors) {
+        const c = this.doorCellCenter(s), k = INWARD[s];
+        let ok = false;
+        for (let d = 5; d <= 14 && !ok; d++) for (let a = -5; a <= 5 && !ok; a++) {
+          const x = Math.round(c[0] + k[0] * d + (k[0] ? 0 : a)), z = Math.round(c[1] + k[1] * d + (k[1] ? 0 : a));
+          if (x < 1 || z < 1 || x >= W - 1 || z >= this.D - 1) continue;
+          const cc = z * W + x;
+          for (let j = cs[cc]; j < cs[cc + 1]; j++) if (w[j] && h[j] <= 6) { ok = true; break; }
+        }
+        if (!ok) bad.push(s);
+      }
+      const ups = [];
+      if (w0) {
+        const comp = new Int32Array(n).fill(-1), col = nav.col, WD = W * this.D, PROP = VX.Blocks.PROP;
+        const q = new Int32Array(n);
+        // encima de un objeto (la fuente, un armario…) no es un piso
+        for (let k = 0; k < n; k++) if (w0[k] && !w[k] && h[k] > 0 && this.grid[(h[k] - 1) * WD + col[k]] === PROP) comp[k] = -2;
+        for (let s0 = 0; s0 < n; s0++) {
+          if (!w0[s0] || w[s0] || h[s0] < 5 || h[s0] > Math.min(14, this.ceilBase - 7) || comp[s0] !== -1) continue;   // más de 3,5 m: lo alto de un hongo, de un crisol… no es un piso   // lo de encima del techo no cuenta
+          let qh = 0, qt = 0; comp[s0] = ups.length; q[qt++] = s0;
+          while (qh < qt) {
+            const a = q[qh++], c = col[a], cx = c % W, ha = h[a];
+            for (let d = 0; d < 4; d++) {
+              const nb = d === 0 ? (cx < W - 1 ? c + 1 : -1) : d === 1 ? (cx > 0 ? c - 1 : -1) : d === 2 ? (c + W < WD ? c + W : -1) : (c >= W ? c - W : -1);
+              if (nb < 0) continue;
+              for (let j = cs[nb]; j < cs[nb + 1]; j++) if (w0[j] && !w[j] && comp[j] === -1 && Math.abs(h[j] - ha) <= STEP) { comp[j] = ups.length; q[qt++] = j; }
+            }
+          }
+          let minH = 99; for (let i = 0; i < qt; i++) minH = Math.min(minH, h[q[i]]);
+          ups.push({ nodes: Array.from(q.subarray(0, qt)), size: qt, minH });
+        }
+      }
+      // sin pisos hechos a propósito (escaleras, pasarelas), lo alto suelto es decoración (calderas, raíces…): sólo cuenta lo que baja al suelo
+      const floors = this.hasFloors || !!this.hPlan;
+      return { bad, ups: ups.filter((u) => u.size >= 40 && (floors || u.minH <= 4)), mainN, nav };
+    }
+
+    // (0.67) Une una zona suelta (un piso alto sin subida, o media sala separada por un muro) con la zona
+    // principal: busca el tramo recto más corto entre las dos y levanta ahí una escalera de 4 vóxeles de
+    // ancho (sólo rellena: nunca excava). Devuelve false si no cabe en ningún sitio.
+    stairBetween(up, nav, lowOnly = false) {
+      const { cs, h, w, col } = nav, W = this.W, D = this.D, WD = W * D, BL = VX.Blocks, CLR = VX.Nav.CLEAR + 1;
+      const inC = new Map(); for (const k of up.nodes) inC.set(col[k], h[k]);
+      const mainAt = (c, hh) => { for (let j = cs[c]; j < cs[c + 1]; j++) if (w[j] && Math.abs(h[j] - hh) <= 1) return true; return false; };
+      const mainH = (c) => { let best = -1; for (let j = cs[c]; j < cs[c + 1]; j++) if (w[j]) best = Math.max(best, h[j]); return best; };
+      const g0 = (x, z) => h[cs[z * W + x]];
+      const doorZone = (x, z) => { for (const s in this.doors) { const c = this.doorCellCenter(s), k = INWARD[s]; const dd = (x - c[0]) * k[0] + (z - c[1]) * k[1], lat = Math.abs(k[0] ? z - c[1] : x - c[0]); if (dd >= 0 && dd < 22 && lat < 11) return true; } return false; };
+      const spikeAt = (x, z) => this.spikes.some((sp) => x >= sp.ux0 * 2 && x < (sp.ux1 + 1) * 2 && z >= sp.uz0 * 2 && z < (sp.uz1 + 1) * 2);
+      const freeAbove = (x, z, t) => { for (let y = t; y < t + CLR && y < this.H; y++) { const b = this.grid[this.idx(x, y, z)]; if (b) return false; } return t + CLR < this.ceilBase; };
+      const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      let best = null;
+      for (const [c0, he] of inC) {
+        if (lowOnly && he > 4) continue;   // sala sin pisos: sólo se une un rincón del suelo, no lo alto de una raíz
+        const ex = c0 % W, ez = (c0 / W) | 0;
+        for (const [dx, dz] of DIRS) {
+          const px = -dz, pz = dx;   // a lo ancho
+          // los 4 carriles empiezan dentro de la zona suelta
+          let okE = true;
+          for (let o = 0; o < 4 && okE; o++) { const x = ex + px * o, z = ez + pz * o; const hv = inC.get(z * W + x); if (hv === undefined || Math.abs(hv - he) > 1) okE = false; }
+          if (!okE) continue;
+          for (let L = 2; L <= 26; L++) {
+            if (best && L >= best.L) break;
+            const mx = ex + dx * L, mz = ez + dz * L;
+            if (mx < 3 || mz < 3 || mx >= W - 3 || mz >= D - 3) break;
+            const hm = mainH(mz * W + mx);
+            if (hm < 0 || Math.abs(hm - he) > L - 1 || (lowOnly && hm > 4)) continue;
+            // los 4 carriles acaban en la zona principal
+            let okM = true;
+            for (let o = 0; o < 4 && okM; o++) { const x = mx + px * o, z = mz + pz * o; if (x < 3 || z < 3 || x >= W - 3 || z >= D - 3 || !mainAt(z * W + x, hm)) okM = false; }
+            if (!okM) continue;
+            // en medio: sólo se rellena hacia arriba, con hueco libre encima y lejos de puertas y trampas
+            let okP = true;
+            const cells = [];
+            for (let i = 1; i < L && okP; i++) {
+              const t = Math.round(he + (hm - he) * i / L);
+              for (let o = 0; o < 4 && okP; o++) {
+                const x = ex + dx * i + px * o, z = ez + dz * i + pz * o;
+                if (x < 3 || z < 3 || x >= W - 3 || z >= D - 3 || doorZone(x, z) || spikeAt(x, z)) { okP = false; break; }
+                const gh = g0(x, z);
+                if (gh > t) { okP = false; break; }
+                if (!freeAbove(x, z, Math.max(gh, t))) { okP = false; break; }
+                cells.push([x, z, gh, t]);
+              }
+            }
+            if (okP) best = { L, cells };
+          }
+        }
+      }
+      if (!best) return false;
+      for (const [x, z, gh, t] of best.cells) {
+        const m = gh > 0 ? this.grid[this.idx(x, gh - 1, z)] : 0;
+        const mat = m && m !== BL.PROP && VX.Blocks.info[m] && VX.Blocks.info[m].solid ? m : BL.STONE;
+        for (let y = gh; y < t; y++) this.set(x, y, z, mat);
+        this.markDirty(x, z);
+      }
+      this.walk = null;
+      (this.stairsAdded || (this.stairsAdded = [])).push(best.cells[0]);
+      return true;
+    }
+
+    // (0.67) Revisa la sala y la arregla: une con escaleras lo que se haya quedado suelto. Si algo no
+    // tiene arreglo (una puerta que no da a ninguna parte), lo apunta y la sala se vuelve a generar.
+    validate() {
+      const out = { fixed: 0, fatal: null };
+      for (let pass = 0; pass < 6; pass++) {
+        const a = this.audit();
+        // la zona suelta que contiene una puerta mala va primero; luego los pisos sueltos, de mayor a menor
+        let target = null;
+        if (a.bad.length) {
+          const s = a.bad[0], c = this.doorCellCenter(s), k = INWARD[s], nav = a.nav, W = this.W;
+          const x = Math.round(c[0] + k[0] * 9), z = Math.round(c[1] + k[1] * 9), cc = z * W + x;
+          const node = nav.cs[cc];
+          target = a.ups.find((u) => u.nodes.includes(node));
+          if (!target) {
+            // la puerta da a una zona baja suelta: se busca su grupo a mano
+            const grp = this.groupFrom(nav, node);
+            if (grp && grp.size >= 20) target = grp;
+          }
+          if (!target) { out.fatal = 'puerta ' + s; break; }
+        } else if (a.ups.length) target = a.ups.sort((p, q) => q.size - p.size)[0];
+        else break;
+        if (!this.stairBetween(target, a.nav, !(this.hasFloors || this.hPlan))) { if (a.bad.length) { out.fatal = 'puerta ' + a.bad[0]; break; } out.unfixed = (out.unfixed || 0) + 1; break; }
+        out.fixed++;
+      }
+      this.walk = null; this.nav = null;
+      return out;
+    }
+    groupFrom(nav, s0) {
+      const { cs, h, w0, col } = nav, W = this.W, WD = W * this.D, STEP = VX.Nav.STEP;
+      if (!w0 || !w0[s0] || nav.w[s0]) return null;
+      const seen = new Set([s0]), q = [s0];
+      for (let qh = 0; qh < q.length; qh++) {
+        const a = q[qh], c = col[a], cx = c % W;
+        for (const nb of [cx < W - 1 ? c + 1 : -1, cx > 0 ? c - 1 : -1, c + W < WD ? c + W : -1, c >= W ? c - W : -1]) {
+          if (nb < 0) continue;
+          for (let j = cs[nb]; j < cs[nb + 1]; j++) if (w0[j] && !nav.w[j] && !seen.has(j) && Math.abs(h[j] - h[a]) <= STEP) { seen.add(j); q.push(j); }
+        }
+      }
+      return { nodes: q, size: q.length };
+    }
+
     build() {
       this.buildShell();
       this.template.build(this);
@@ -162,8 +355,22 @@
       this.placeTorches();
       VX.Dress.dress(this);
       if (VX.FloorDetail) VX.FloorDetail.scatter(this);   // detalle del suelo, de bloques
+      if (this.candleLit) this.addCandleLights();
       this.clearDoorways(true);   // (0.66) y otra vez al final: nada delante de las puertas
+      this.doorRamps();           // (0.66.3) si el pasillo de la puerta acaba en una terraza o un cerro, una rampa para subir
+      if (this.type !== 'horde') this.valid = this.validate();   // (0.67) revisión: puertas y pisos unidos
       for (const s in this.doors) this.setDoor(s, this.doors[s].closed);
+    }
+
+    // (0.67) cada candelabro de la sala alumbra de verdad (y se apaga si se rompe o con la corriente)
+    addCandleLights() {
+      const PV = VX.PV;
+      let n = 0;
+      for (const p of this.props) {
+        if (p.type !== 'candles' || n >= 10) continue;
+        n++;
+        this.features.push({ kind: 'light', candle: p, x: p.ox + p.w * PV / 2, y: p.oy + p.h * PV + 0.08, z: p.oz + p.d * PV / 2, r: 3.6, c: [1.05, 0.58, 0.22], outT: 0, lit: 1 });
+      }
     }
 
     idx(x, y, z) { return (y * this.D + z) * this.W + x; }
@@ -728,15 +935,23 @@
     draw(R) {
       // en la pasada de sombras de la linterna basta con lo cercano (mapas grandes)
       const far = R.shadowPass && this.drawDist ? 30 : this.drawDist && this.drawDist * (R.cullMul || 1);
+      // (0.67) de cerca a lejos: lo de delante tapa lo de detrás y la tarjeta se ahorra pintar lo que no
+      // se ve (en la ciudad o el coliseo, con edificios y gradas, hay mucho tapado). Mucho mejor en el móvil
+      const vis = DRAWQ; let nv = 0;
+      const rad = Math.hypot(CH * S * 0.5, CH * S * 0.5, this.H * S * 0.5) + 0.1, far2 = far ? far * far : 0;
       for (let i = 0; i < this.chunks.length; i++) {
         const b = this.chunks[i];
         if (!b) continue;
         const cxi = i % this.CW, czi = (i - cxi) / this.CW;
         const cx = (this.ox + cxi * CH + CH / 2) * S, cz = (this.oz + czi * CH + CH / 2) * S;
-        if (far && Math.hypot(cx - R.camPos[0], cz - R.camPos[2]) > far) continue;
-        if (!R.visible(cx, this.H * S * 0.5, cz, Math.hypot(CH * S * 0.5, CH * S * 0.5, this.H * S * 0.5) + 0.1)) continue;
-        b.draw();
+        const d2 = (cx - R.camPos[0]) ** 2 + (cz - R.camPos[2]) ** 2;
+        if (far && d2 > far2) continue;
+        if (!R.visible(cx, this.H * S * 0.5, cz, rad)) continue;
+        if (nv < vis.length) vis[nv++] = Math.floor(d2 * 4) * 65536 + i;   // distancia y número de trozo en un solo número (sin crear objetos)
+        else b.draw();
       }
+      const list = vis.subarray(0, nv).sort();
+      for (let k = 0; k < nv; k++) this.chunks[list[k] % 65536].draw();
       if (this.ceiling) this.ceiling.draw();
       if (this.decorBatch && !(R.shadowPass && this.city)) this.decorBatch.draw();
       if (this.sectors) for (const sec of this.sectors.values()) if (sec.batch && sec.list.length && R.visible(sec.cx, sec.cy, sec.cz, sec.rad)) sec.batch.draw();

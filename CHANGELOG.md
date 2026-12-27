@@ -3,6 +3,61 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [versionado semántico](https://semver.org/lang/es/).
 La versión actual también se ve en la esquina de la pantalla de título (`VX.VERSION` en `js/core/namespace.js`).
 
+## [0.67.0] — 2026-12-25
+
+- Móvil:
+  - La calidad automática ya no va y viene entre opciones. Tras cada cambio espera antes de medir y no cuenta los tirones de carga. Si sube y no aguanta, ese nivel queda como techo y tarda cada vez más en volver a probar. El nivel al que llega se recuerda en el aparato para la siguiente partida. El aviso sale como mucho una vez cada 20 s, y cambiar el volumen ya no reinicia la calidad.
+  - Dos escalones más de resolución en el móvil (calidad baja al 85 % y al 70 %).
+  - Menos luces por píxel según la calidad (16 en alta, 12 en media, 7 en baja; en el móvil, 12, 9 y 6).
+  - La música ya no se entrecorta:
+    - Se programa con más margen.
+    - También se mueve desde el bucle del juego.
+    - Si se llega tarde, salta esos pasos en vez de amontonarlos.
+    - Usa búferes de audio más grandes.
+    - Toca la mitad de osciladores en los acordes de fondo.
+    - El eco es más corto.
+    - El panorama es más barato (sin HRTF).
+  - Un limitador final evita que la suma de música y disparos sature el altavoz.
+- Generación de salas:
+  - Revisión automática al generar cada sala. Cada puerta tiene que dar a la zona principal y los pisos altos tienen que tener subida. Lo que se queda suelto se une con una escalera de 1 m de ancho (sólo rellena, nunca excava). Si no tiene arreglo, la sala se genera de nuevo.
+  - «Depósito elevado» partía la sala en dos con andenes macizos. Ahora van sobre pilares, se puede pasar por debajo y las escaleras son más anchas.
+  - «Fundición»: el canal de lava dejaba media sala aislada. Ahora tiene paso por los lados.
+  - Las plataformas sobre pilares ya no forman muros en diagonal.
+  - Fuera la «Casa abandonada»: vuelven las salas abiertas con obstáculos.
+- Escaleras más anchas:
+  - Muralla, depósito, altos hornos y gran biblioteca (2–2,5 m).
+  - La biblioteca tiene murete a los dos lados de cada escalera.
+  - En la prueba, los zombis que llegan a la galería pasan de 3 a 18 de 20.
+- Zombis:
+  - Se aúpan entre ellos. Si estás en un borde de hasta 3 m y la subida queda lejos, uno se agacha con las manos juntas y el otro sube encima y al borde (con su animación).
+  - Arreglo: al trepar se quedaban colgados a media pared. Paraban de subir a 1 m porque ya no te veían «por encima», o no veían el muro si chocaban en un solo eje. Ante un bloque de 2 m sin escalera, ahora suben 18 de 18 (antes 0).
+- Accesibilidad (Ajustes → Interfaz):
+  - Subtítulos de sonidos con dirección: «[Gruñido] detrás, a la izquierda», «[Algo se arrastra] arriba», golpes en la pared…
+  - «Menos destellos»: rayos, fogonazos y explosiones más suaves.
+  - Temblor de la cámara regulable.
+  - Ya estaban el modo para daltónicos, los indicadores de sonido, el brillo y el tamaño de la interfaz.
+- Sonido:
+  - Los zombis cercanos se oyen andar, y suena distinto en madera, agua, metal, huesos o tierra.
+  - Al Reptante se le oye arrastrarse por la pared.
+- Bibliotecas:
+  - Las velas alumbran de verdad y parpadean. Se apagan con un soplo y un hilo de humo si pasas corriendo o un zombi las roza, y vuelven a encenderse solas.
+  - Haces de luz con polvo caen de las grietas del techo.
+- Horda: los trozos del mapa se dibujan de cerca a lejos. Lo tapado por edificios y gradas no se pinta, lo que ayuda en el móvil.
+
+## [0.66.3] — 2026-12-17
+
+- Las puertas ya no quedan tapadas:
+  - Si el pasillo de la puerta acaba contra una terraza o una loma, ahora se talla una rampa para subir. Antes quedaba un escalón que había que romper (las puertas tapadas de lado a lado bajan de 32 a 3 de 477, y esas 3 se saltan).
+  - La última limpieza de la puerta ya no cava hoyos delante.
+- "Casa abandonada", entera:
+  - Tejado a dos aguas completo con hastiales cerrados.
+  - Sin el agujero del suelo, sin tablas sueltas y sin vigas al aire. La sala es más alta.
+  - La escalera tiene un murete en el lado abierto. Antes se caían de lado los que subían pegados al borde; ahora los zombis llegan arriba.
+- El Reptante ya no se sale del mapa:
+  - Sólo se agarra a paredes de su propia sala.
+  - Al saltar o caer no atraviesa muros ni techos.
+  - Si alguna vez acaba dentro de un bloque, vuelve a la última posición segura. En las pruebas, las fugas en los mapas de horda bajan de ~15 de 120 a 0, y en la mazmorra quedan en 0 de 56.
+
 ## [0.66.2] — 2026-12-06
 
 - Los zombis suben de verdad a los pisos de arriba:

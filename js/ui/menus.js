@@ -87,6 +87,9 @@
       $('setDust').addEventListener('change', (e) => S.set('dust', e.target.checked));
       $('setGroundFog').addEventListener('change', (e) => S.set('groundFog', e.target.checked));
       $('setSoundViz').addEventListener('change', (e) => S.set('soundViz', e.target.checked));
+      $('setCaptions').addEventListener('change', (e) => S.set('captions', e.target.checked));
+      $('setReduceFlash').addEventListener('change', (e) => S.set('reduceFlash', e.target.checked));
+      $('setShake').addEventListener('input', (e) => { S.set('shakeMul', +e.target.value); $('shakeVal').textContent = Math.round(+e.target.value * 100) + ' %'; });
       $('setAutoQ').addEventListener('change', (e) => S.set('autoQuality', e.target.checked));
       $('setLocator').addEventListener('change', (e) => S.set('enemyLocator', e.target.checked));
       $('setBloom').addEventListener('change', (e) => S.set('bloom', e.target.checked));
@@ -187,7 +190,7 @@
       $('setAutoRun').checked = d.autoRun;
       $('setHurtFx').checked = d.hurtFx;
       $('setTorchShadows').checked = d.torchShadows;
-      $('setDust').checked = d.dust; $('setGroundFog').checked = d.groundFog !== false; $('setSoundViz').checked = !!d.soundViz;
+      $('setDust').checked = d.dust; $('setGroundFog').checked = d.groundFog !== false; $('setSoundViz').checked = !!d.soundViz; $('setCaptions').checked = !!d.captions; $('setReduceFlash').checked = !!d.reduceFlash; $('setShake').value = d.shakeMul ?? 1; $('shakeVal').textContent = Math.round((d.shakeMul ?? 1) * 100) + ' %';
       $('setAutoQ').checked = d.autoQuality;
       $('setLocator').checked = d.enemyLocator;
       $('setBloom').checked = d.bloom;

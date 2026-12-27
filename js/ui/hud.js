@@ -72,6 +72,38 @@
 
     // Indicadores visuales de sonido: un arco alrededor de la mira hacia donde suena algo,
     // con una etiqueta corta (voz, pasos, explosión…). Se activan en Ajustes.
+    // (0.67) subtítulos: «Gruñido · detrás, a la izquierda». Uno por tipo y dirección cada poco, máximo 4 a la vez
+    caption(tag, x, y, z) {
+      const g = VX.game, P = g && g.player;
+      if (!P || g.state !== 'playing') return;
+      const T = { enemy: 'Gruñido', dog: 'Gruñido de perro', steps: 'Pasos', boom: 'Explosión', crawl: 'Algo se arrastra', bash: 'Golpes en la pared', boss: 'Rugido', door: 'Puerta', wave: 'Llega la oleada' }[tag];
+      if (!T) return;
+      const dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz);
+      if (d > 30) return;
+      let where = 'cerca';
+      if (d > 1.2) {
+        const sx = dx / d, sz = dz / d;
+        const fwd = sx * Math.sin(P.yaw) + sz * Math.cos(P.yaw), rgt = sx * -Math.cos(P.yaw) + sz * Math.sin(P.yaw);
+        const a = Math.atan2(rgt, fwd), A8 = Math.round(a / (Math.PI / 4));
+        where = ['delante', 'delante, a la derecha', 'a la derecha', 'detrás, a la derecha', 'detrás', 'detrás, a la izquierda', 'a la izquierda', 'delante, a la izquierda'][(A8 + 8) % 8];
+      }
+      const ey = P.y + 1.6;
+      if (y !== undefined && y - ey > 1.8) where = 'arriba' + (where === 'cerca' ? '' : ' · ' + where);
+      else if (y !== undefined && ey - y > 2.6) where = 'abajo' + (where === 'cerca' ? '' : ' · ' + where);
+      const key = T + where, now = performance.now();
+      this._cap = this._cap || {};
+      if (this._cap[key] && now - this._cap[key] < 1800) return;
+      this._cap[key] = now;
+      const box = $('captions');
+      if (!box) return;
+      while (box.childElementCount >= 4) box.firstChild.remove();
+      const el = document.createElement('div');
+      el.className = 'cap'; el.innerHTML = `<b>[${T}]</b>${where}`;
+      box.appendChild(el);
+      setTimeout(() => el.classList.add('out'), 2200);
+      setTimeout(() => el.remove(), 2700);
+    },
+
     soundAt(x, z, tag) {
       const g = VX.game, P = g && g.player;
       if (!P || g.state !== 'playing') return;
@@ -85,8 +117,8 @@
       if (this._snd[bucket] && now - this._snd[bucket] < 350) return;
       this._snd[bucket] = now;
       const near = Math.max(0.25, 1 - d / 30);
-      const C = { enemy: '255,110,60', dog: '255,110,60', steps: '255,210,90', boom: '255,80,40', sound: '170,210,255' }[tag] || '170,210,255';
-      const L = { enemy: 'gruñido', dog: 'gruñido', steps: 'pasos', boom: 'explosión', sound: 'ruido' }[tag] || 'ruido';
+      const C = { enemy: '255,110,60', dog: '255,110,60', steps: '255,210,90', boom: '255,80,40', sound: '170,210,255', crawl: '200,120,255', bash: '255,150,80' }[tag] || '170,210,255';
+      const L = { enemy: 'gruñido', dog: 'gruñido', steps: 'pasos', boom: 'explosión', sound: 'ruido', crawl: 'arrastre', bash: 'golpes' }[tag] || 'ruido';
       const box = $('sndDirs');
       if (!box) return;
       if (box.childElementCount > 14) box.firstChild.remove();
